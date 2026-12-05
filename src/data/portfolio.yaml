@@ -48,7 +48,7 @@ settings:
   customCursorEnabled: false
   smoothScrollEnabled: true
   chatbotWorkMode: "auto"
-  chatbotMaxTokens: 800
+  chatbotMaxTokens: 1050
   chatbotModel: "gpt-4.1-nano"
   chatbotBaseUrl: "https://aicredits.in/v1"
 
