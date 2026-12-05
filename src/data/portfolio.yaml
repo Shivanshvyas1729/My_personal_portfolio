@@ -41,10 +41,10 @@ settings:
   textTransitionSpeed: "0.8s"
   textAnimationSpeed: "4s"
   textGlowIntensity: 1.3
-  themePrimaryColor: "#6366f1"
+  themePrimaryColor: "#10b981"
   themeBackgroundColor: "#030712"
-  themeAccentColor: "#c084fc"
-  themeFontFamily: "Poppins"
+  themeAccentColor: "#10b981"
+  themeFontFamily: "Plus Jakarta Sans"
   customCursorEnabled: false
   smoothScrollEnabled: true
   chatbotWorkMode: "auto"
@@ -81,6 +81,14 @@ settings:
     - "#4F46E5"
     - ""
     - "#FFFFFF"
+  themePreset: editorial
+  heroLayout: editorial
+  projectsLayout: horizontal-rail
+  cursorEffect: none
+  filmGrainEnabled: true
+  heroBackgroundEffect: liquid-ether
+  timelineLayout: dock-magnifier
+  aboutLayout: editorial
 # endregion
 
 # region PERSONAL
