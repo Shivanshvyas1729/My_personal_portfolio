@@ -6,11 +6,11 @@ import SEO from "@/components/portfolio/SEO";
 import { ArrowLeft, Github, ExternalLink, Play, Lock } from "lucide-react";
 import { useState } from "react";
 import { useCMSData } from "@/context/CMSContext";
-import Magnetic from "@/components/ui/Magnetic";
 import { motion } from "framer-motion";
 import { convertToRawGitHubUrl, getMediaUrl, isMediaVideo } from "@/components/cms/FormHelpers";
 import { ResourcesModal } from "@/components/portfolio/ResourcesModal";
 import { KnowledgeTooltip, renderTextWithLinks } from "@/components/portfolio/KnowledgeTooltip";
+import ProjectCover from "@/components/portfolio/ProjectCover";
 import type { Project } from "@/data/portfolioData";
 import { ErrorBoundary } from "../components/cms/ErrorBoundary";
 
@@ -32,36 +32,20 @@ const formatKeyName = (key: string) => {
     .join(" ");
 };
 
-const springTransition = {
-  type: "spring",
-  stiffness: 110,
-  damping: 18,
-  mass: 0.75,
-};
-
 const pageVariants = {
   hidden: {
     opacity: 0,
-    scale: 0.95,
-    y: 20,
-    filter: "blur(10px)",
-    transformPerspective: 1200,
+    y: 12,
   },
   visible: {
     opacity: 1,
-    scale: 1,
     y: 0,
-    filter: "blur(0px)",
-    transition: springTransition,
+    transition: { duration: 0.25, ease: "easeOut" },
   },
   exit: {
     opacity: 0,
-    scale: 0.97,
-    y: 10,
-    filter: "blur(8px)",
-    transition: {
-      duration: 0.25,
-    },
+    y: 8,
+    transition: { duration: 0.15 },
   },
 };
 
@@ -214,10 +198,6 @@ const ProjectDetail = () => {
         animate="visible"
         exit="exit"
         variants={pageVariants}
-        style={{
-          willChange: "transform, opacity, filter",
-          transform: "translate3d(0,0,0)",
-        }}
         className="section-padding pt-28"
       >
         <div className="w-full max-w-[1600px] mx-auto px-6 md:px-12 lg:px-16 xl:px-24 no-text-effect">
@@ -226,41 +206,41 @@ const ProjectDetail = () => {
           </Link>
 
           {/* Top: Title + Media side by side */}
-          <div className={`grid gap-8 lg:gap-12 mb-12 ${hasMedia ? "lg:grid-cols-[1.1fr,1fr]" : ""}`}>
+          <div className="grid gap-8 lg:gap-12 mb-12 lg:grid-cols-[1.1fr,1fr]">
             {/* Left: Project Info */}
             <div>
               <div className="flex flex-wrap gap-2">
                 {Array.isArray(project.category) && project.category.map((cat, i) => (
-                  <span key={i} className="text-xs text-primary bg-primary/10 px-2 py-0.5 rounded-full font-medium shadow-sm border border-primary/20">
+                  <span key={i} className="text-[11px] font-mono text-secondary-foreground bg-secondary px-2.5 py-0.5 rounded border border-border">
                     {cat.trim()}
                   </span>
                 ))}
                 {project.domain && (
-                  <span className="text-xs text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-full font-medium shadow-sm border border-amber-500/20">
+                  <span className="text-[11px] font-mono text-primary bg-primary/10 px-2.5 py-0.5 rounded border border-primary/30">
                     {project.domain}
                   </span>
                 )}
               </div>
               <h1 className="text-3xl md:text-4xl font-heading font-bold mt-3 mb-4">{project.title}</h1>
               {project.metrics && Object.keys(project.metrics).length > 0 && (
-                <div className="flex flex-wrap gap-x-6 gap-y-3 mb-6 p-4 rounded-xl bg-secondary/25 border border-border/40 backdrop-blur-md w-fit">
+                <div className="flex flex-wrap gap-x-6 gap-y-3 mb-6 p-4 rounded-md bg-secondary/60 border border-border w-fit">
                   {Object.entries(project.metrics).map(([key, val]) => (
                     <div key={key} className="flex flex-col min-w-[100px]">
-                      <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mb-0.5">{key}</span>
-                      <span className="text-base font-bold text-primary font-mono">{val}</span>
+                      <span className="text-[10px] text-muted-foreground uppercase font-mono tracking-wider mb-0.5">{key}</span>
+                      <span className="text-sm font-bold text-foreground font-mono tabular-nums">{val}</span>
                     </div>
                   ))}
                 </div>
               )}
               <div className="mb-6">
-                <h2 className="text-sm font-medium text-primary mb-1">Overview</h2>
-                <p className="text-muted-foreground text-base md:text-lg leading-relaxed">{renderTextWithLinks(project.description)}</p>
+                <h2 className="text-xs font-mono uppercase tracking-wider text-primary mb-1.5">Overview</h2>
+                <p className="text-muted-foreground text-base leading-relaxed">{renderTextWithLinks(project.description)}</p>
               </div>
 
               <div className="mb-6">
-                <h2 className="text-sm font-medium text-primary mb-1">Problem Statement</h2>
+                <h2 className="text-xs font-mono uppercase tracking-wider text-primary mb-1.5">Problem Statement</h2>
                 {project.problem_statement ? (
-                  <p className="text-muted-foreground text-base md:text-lg leading-relaxed">{renderTextWithLinks(project.problem_statement)}</p>
+                  <p className="text-muted-foreground text-base leading-relaxed">{renderTextWithLinks(project.problem_statement)}</p>
                 ) : (
                   <p className="text-muted-foreground/50 italic text-sm">[Add your problem statement here]</p>
                 )}
@@ -268,38 +248,32 @@ const ProjectDetail = () => {
 
               <div className="flex flex-wrap gap-3">
                 {project.github && (
-                  <Magnetic strength={0.15}>
-                    <a href={project.github} target="_blank" rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl glass-card-hover text-sm font-medium">
-                      <Github size={16} /> GitHub
-                    </a>
-                  </Magnetic>
+                  <a href={project.github} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border bg-card text-foreground text-sm font-medium hover:border-foreground/30 hover:bg-secondary transition-colors">
+                    <Github size={15} /> GitHub
+                  </a>
                 )}
                 {project.live && (
-                  <Magnetic strength={0.15}>
-                    <a href={project.live} target="_blank" rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:shadow-[0_0_20px_-5px_hsl(var(--primary)/0.5)] transition-all">
-                      <ExternalLink size={16} /> Live Demo
-                    </a>
-                  </Magnetic>
+                  <a href={project.live} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors">
+                    <ExternalLink size={15} /> Live Demo
+                  </a>
                 )}
                 {(project.resources?.length ?? 0) > 0 && (
-                  <Magnetic strength={0.15}>
-                    <ResourcesModal project={project}>
-                      <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-secondary text-secondary-foreground text-sm font-medium hover:bg-secondary/80 transition-all border border-border">
-                        <Lock size={16} className="text-primary" /> View Resources
-                      </button>
-                    </ResourcesModal>
-                  </Magnetic>
+                  <ResourcesModal project={project}>
+                    <button className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-secondary text-secondary-foreground text-sm font-medium hover:bg-secondary/80 transition-colors border border-border">
+                      <Lock size={15} className="text-primary" /> View Resources
+                    </button>
+                  </ResourcesModal>
                 )}
               </div>
             </div>
 
-            {/* Right: Media Gallery */}
-            {hasMedia && (
+            {/* Right: Media Gallery or Architecture Schematic */}
+            {hasMedia ? (
               <div className="space-y-3">
                 {/* Active media display */}
-                <div className="glass-card rounded-xl overflow-hidden aspect-video">
+                <div className="editorial-surface overflow-hidden aspect-video">
                   {isMediaVideo(project.media![activeMedia]) ? (
                     <video
                       src={getMediaUrl(project.media![activeMedia])}
@@ -315,7 +289,7 @@ const ProjectDetail = () => {
                   )}
                 </div>
                 {project.media![activeMedia]?.caption && (
-                  <p className="text-xs text-muted-foreground text-center">{project.media![activeMedia].caption}</p>
+                  <p className="text-xs text-muted-foreground text-center font-mono">{project.media![activeMedia].caption}</p>
                 )}
                 {/* Thumbnails */}
                 {project.media!.length > 1 && (
@@ -324,8 +298,8 @@ const ProjectDetail = () => {
                       <button
                         key={i}
                         onClick={() => setActiveMedia(i)}
-                        className={`flex-shrink-0 w-16 h-16 md:w-20 md:h-20 rounded-lg overflow-hidden border-2 transition-all ${
-                          i === activeMedia ? "border-primary" : "border-border/30 opacity-60 hover:opacity-100"
+                        className={`flex-shrink-0 w-16 h-16 md:w-20 md:h-20 rounded-md overflow-hidden border transition-colors ${
+                          i === activeMedia ? "border-primary" : "border-border opacity-60 hover:opacity-100"
                         }`}
                       >
                         {isMediaVideo(m) ? (
@@ -339,6 +313,10 @@ const ProjectDetail = () => {
                     ))}
                   </div>
                 )}
+              </div>
+            ) : (
+              <div className="editorial-surface overflow-hidden aspect-video">
+                <ProjectCover project={project} />
               </div>
             )}
           </div>

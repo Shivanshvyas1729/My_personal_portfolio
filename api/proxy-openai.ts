@@ -25,13 +25,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: "Missing endpoint" });
     }
 
-    const apiKey = process.env.VITE_OPENAI_API_KEY;
+    const apiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY;
     if (!apiKey) {
-      return res.status(500).json({ error: "VITE_OPENAI_API_KEY is not configured on the server environment." });
+      return res.status(500).json({ error: "OPENAI_API_KEY is not configured on the server environment." });
     }
 
     const rawCustomUrl = customBaseUrl ? String(customBaseUrl).trim() : "";
-    const baseUrl = (rawCustomUrl && rawCustomUrl !== "https://api.openai.com/v1" ? rawCustomUrl : "") || process.env.VITE_OPENAI_BASE_URL || "https://api.openai.com/v1";
+    const baseUrl = (rawCustomUrl && rawCustomUrl !== "https://api.openai.com/v1" ? rawCustomUrl : "") || process.env.OPENAI_BASE_URL || process.env.VITE_OPENAI_BASE_URL || "https://api.openai.com/v1";
     
     // Construct target URL safely
     const cleanBaseUrl = baseUrl.replace(/\/$/, "");

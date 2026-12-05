@@ -24,10 +24,16 @@ export async function apiFetch<T = Record<string, unknown>>(
   url: string,
   body: Record<string, unknown>,
 ): Promise<{ ok: boolean; status: number; data: T }> {
+  const token = typeof window !== "undefined" ? sessionStorage.getItem("adminAuthToken") : null;
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const response = await fetch(url, {
     method:  "POST",
-    headers: { "Content-Type": "application/json" },
-    body:    JSON.stringify(body),
+    headers,
+    body:    JSON.stringify({ ...body, ...(token ? { token } : {}) }),
   });
 
   const contentType = response.headers.get("content-type");

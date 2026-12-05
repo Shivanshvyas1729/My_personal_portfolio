@@ -25,21 +25,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       });
       const data = await res.json();
       if (data.success && data.role) {
-        setRoles((prev) => {
-          if (!prev.includes(data.role)) return [...prev, data.role];
-          return prev;
-        });
-        
+        setRoles((prev) => (!prev.includes(data.role) ? [...prev, data.role] : prev));
+
         if (data.isSuperAdmin) {
           setIsSuperAdmin(true);
         }
-        
-        // Store password in session for authorized actions (e.g. save/delete)
-        // This avoids hardcoding passwords in the JS bundle.
-        if (password) {
-          sessionStorage.setItem("sitePassword", password);
+
+        // Store only the HMAC-SHA256 signed session token (never plaintext password)
+        if (typeof data.token === "string" && data.token) {
+          sessionStorage.setItem("adminAuthToken", data.token);
         }
-        
+        sessionStorage.removeItem("sitePassword");
+
         return true;
       }
       return false;
@@ -51,6 +48,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = () => {
     setRoles(["public"]);
     setIsSuperAdmin(false);
+    sessionStorage.removeItem("adminAuthToken");
     sessionStorage.removeItem("sitePassword");
     sessionStorage.removeItem("adminAuth");
   };

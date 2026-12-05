@@ -9,7 +9,9 @@ export interface BackendConfig {
   branch: string;
   githubToken: string | undefined;
   adminPassword: string | undefined;
+  adminPasswordHash: string | undefined;
   adminUsername: string | undefined;
+  authSecret: string | undefined;
   isProduction: boolean;
   isLocalMode: boolean;
 }
@@ -133,7 +135,9 @@ export function getRuntimeConfig(): BackendConfig {
 
   const githubToken = (localEnv.GITHUB_TOKEN || process.env.GITHUB_TOKEN)?.trim();
   const adminPassword = (localEnv.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD)?.trim();
+  const adminPasswordHash = (localEnv.ADMIN_PASSWORD_HASH || process.env.ADMIN_PASSWORD_HASH)?.trim();
   const adminUsername = (localEnv.ADMIN_USERNAME || process.env.ADMIN_USERNAME)?.trim();
+  const authSecret = (localEnv.AUTH_SECRET || process.env.AUTH_SECRET)?.trim();
   const cmsMode = localEnv.CMS_MODE || process.env.CMS_MODE;
   const isLocalMode = !isProduction && (cmsMode === "local" || !githubToken);
 
@@ -143,7 +147,9 @@ export function getRuntimeConfig(): BackendConfig {
     branch,
     githubToken,
     adminPassword,
+    adminPasswordHash,
     adminUsername,
+    authSecret,
     isProduction,
     isLocalMode,
   };
@@ -151,6 +157,14 @@ export function getRuntimeConfig(): BackendConfig {
 
 export function getAdminPassword(): string | undefined {
   return getRuntimeConfig().adminPassword;
+}
+
+export function getAdminPasswordHash(): string | undefined {
+  return getRuntimeConfig().adminPasswordHash;
+}
+
+export function getAuthSecret(): string | undefined {
+  return getRuntimeConfig().authSecret;
 }
 
 export function getAdminUsername(): string | undefined {

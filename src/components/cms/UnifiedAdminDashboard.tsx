@@ -11,12 +11,14 @@ import { ProjectsAdmin } from './ProjectsAdmin';
 import { BlogsAdmin } from './BlogsAdmin';
 import { DashboardPanel } from './DashboardPanel';
 import { KnowledgeMatrixAdmin } from './KnowledgeMatrixAdmin';
-import { PortfolioData, Project } from '@/data/portfolioData';
+import { ResumesRagAdmin } from './ResumesRagAdmin';
+import { PortfolioData, Project, DESIGN_STUDIO_DEFAULTS, THEME_PRESET_DEFAULTS, type ThemePreset } from '@/data/portfolioData';
+import { DesignStudioPanel } from './DesignStudioPanel';
 import { ErrorBoundary } from './ErrorBoundary';
-import { ChevronDown, RefreshCw, AlertTriangle, ListRestart, ScrollText, Layout, User, Award, GraduationCap, RotateCcw, Save, Undo2, Github, BookOpen } from 'lucide-react';
+import { ChevronDown, RefreshCw, AlertTriangle, ListRestart, ScrollText, Layout, User, Award, GraduationCap, RotateCcw, Save, Undo2, Github, BookOpen, SlidersHorizontal, Bot, Sparkles, Type } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
-import IntroTransition, { IntroStyle } from '@/components/portfolio/IntroTransition';
+import IntroTransition from '@/components/portfolio/IntroTransition';
 
 // ─── Collapsible Section Groups (Accordion UI) ──────────────────────────────
 const SECTION_GROUPS = [
@@ -64,8 +66,8 @@ interface CommitLog {
 }
 
 interface ModuleNavigationProps {
-  activeTab: 'portfolio' | 'projects' | 'blog' | 'knowledge' | 'settings' | 'history' | 'logs';
-  setActiveTab: (tab: 'portfolio' | 'projects' | 'blog' | 'knowledge' | 'settings' | 'history' | 'logs') => void;
+  activeTab: 'portfolio' | 'projects' | 'blog' | 'knowledge' | 'resumes' | 'settings' | 'history' | 'logs';
+  setActiveTab: (tab: 'portfolio' | 'projects' | 'blog' | 'knowledge' | 'resumes' | 'settings' | 'history' | 'logs') => void;
   isMobile: boolean;
   auditLogs: { status: string }[];
 }
@@ -76,7 +78,7 @@ const ModuleNavigation = React.memo<ModuleNavigationProps>(({
   isMobile,
   auditLogs
 }) => {
-  const tabs = ['portfolio', 'projects', 'blog', 'knowledge', 'history', 'settings', 'logs'] as const;
+  const tabs = ['portfolio', 'projects', 'blog', 'knowledge', 'resumes', 'history', 'settings', 'logs'] as const;
 
   return (
     <>
@@ -124,7 +126,7 @@ interface SectionGroupAccordionProps {
   isEditorOnly: boolean;
   localActiveSection: string;
   setLocalActiveSection: (sec: string) => void;
-  setActiveTab: (tab: 'portfolio' | 'projects' | 'blog' | 'knowledge' | 'settings' | 'history' | 'logs') => void;
+  setActiveTab: (tab: 'portfolio' | 'projects' | 'blog' | 'knowledge' | 'resumes' | 'settings' | 'history' | 'logs') => void;
   openGroups: Record<string, boolean>;
   toggleGroup: (groupId: string) => void;
 }
@@ -208,7 +210,7 @@ interface MobileSectionSelectorProps {
   isEditorOnly: boolean;
   localActiveSection: string;
   setLocalActiveSection: (sec: string) => void;
-  setActiveTab: (tab: 'portfolio' | 'projects' | 'blog' | 'knowledge' | 'settings' | 'history' | 'logs') => void;
+  setActiveTab: (tab: 'portfolio' | 'projects' | 'blog' | 'knowledge' | 'resumes' | 'settings' | 'history' | 'logs') => void;
 }
 
 const MobileSectionSelector = React.memo<MobileSectionSelectorProps>(({
@@ -304,183 +306,121 @@ const getChangesSummary = (live: any, preview: any): FieldChange[] => {
 };
 
 // ─── Intro Preview Card (right-side live preview) ────────────────────────────
-const STYLE_PALETTE: Record<string, { bg: string; colors: string[]; icon: string; label: string }> = {
-  namaste: { bg: 'linear-gradient(135deg, #0a0a1a 0%, #0d0520 100%)', colors: ['#38bdf8', '#818cf8', '#e879f9', '#f472b6'], icon: '🙏', label: 'Namaste' },
-  pulse: { bg: 'linear-gradient(135deg, #011a0f 0%, #000d06 100%)', colors: ['#34d399', '#6ee7b7', '#059669', '#10b981'], icon: '💓', label: 'Pulse' },
-  academic: { bg: 'linear-gradient(135deg, #18100a 0%, #0f0800 100%)', colors: ['#f59e0b', '#fcd34d', '#92400e', '#d97706'], icon: '🎓', label: 'Academic' },
-  terminal: { bg: '#000000', colors: ['#4ade80', '#86efac', '#22d3ee', '#16a34a'], icon: '💻', label: 'Terminal' },
-  minimal: { bg: 'linear-gradient(135deg, #0a0a10 0%, #000000 100%)', colors: ['#e2e8f0', '#cbd5e1', '#94a3b8', '#64748b'], icon: '✦', label: 'Minimal' },
-  creative: { bg: 'linear-gradient(135deg, #100a18 0%, #0a0010 100%)', colors: ['#f97316', '#fb923c', '#a855f7', '#ec4899'], icon: '🎨', label: 'Creative' },
-};
-
 interface IntroPreviewCardProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   settings: Record<string, any>;
+  isDark: boolean;
 }
 
-const IntroPreviewCard: React.FC<IntroPreviewCardProps> = ({ settings }) => {
+const IntroPreviewCard: React.FC<IntroPreviewCardProps> = ({ settings, isDark }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const enabled = settings.introEnabled !== false;
-  const style = (settings.introStyle as IntroStyle) || 'namaste';
-  const meta = STYLE_PALETTE[style] || STYLE_PALETTE.namaste;
   const primaryText = settings.introPrimaryText || 'नमस्ते';
   const subtitle = settings.introSubtitle || 'Namaste';
-  const tagline = settings.introTagline || 'Welcome to my universe';
-  const duration = settings.introDuration || 3000;
-  const colors = (settings.introColors?.length >= 2) ? settings.introColors : meta.colors;
+  const tagline = settings.introTagline || 'Shivansh Vyas · AI Engineering';
+  const duration = Math.max(1200, Math.min(Number(settings.introDuration) || 1700, 2400));
+  const accentHex = settings.themePrimaryColor && settings.themePrimaryColor.toLowerCase() !== '#6366f1'
+    ? settings.themePrimaryColor
+    : '#10b981';
 
   const handlePlay = () => setIsPlaying(true);
   const handleComplete = useCallback(() => setIsPlaying(false), []);
 
+  const surfaceBg = isDark ? '#0B0C0E' : '#FBFBF9';
+  const inkColor = isDark ? '#F4F4F5' : '#09090B';
+  const mutedInk = isDark ? '#A1A1AA' : '#52525B';
+  const gridColor = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(9,9,11,0.05)';
+
   return (
     <>
-      {/* Real fullscreen IntroTransition overlay */}
       <AnimatePresence>
         {isPlaying && (
           <IntroTransition
             key="intro-preview-overlay"
-            style={style}
             primaryText={primaryText}
             subtitle={subtitle}
             tagline={tagline}
-            colors={settings.introColors}
             duration={duration}
             onComplete={handleComplete}
           />
         )}
       </AnimatePresence>
 
-      {/* Static thumbnail card */}
-      <div className="bg-background/40 border border-border/40 rounded-2xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-hidden shrink-0">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
-          <div className="flex items-center gap-2">
-            <span className="text-base">{meta.icon}</span>
-            <div>
-              <p className="text-xs font-bold text-foreground">{meta.label} Style</p>
-              <p className="text-[9px] text-muted-foreground/60 uppercase tracking-widest">
-                {enabled ? 'Enabled' : 'Disabled'}
-              </p>
-            </div>
+        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border">
+          <div>
+            <p className="text-xs font-semibold text-foreground">Editorial Curtain Intro</p>
+            <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider mt-0.5">
+              {enabled ? 'Active · Plays on Load' : 'Disabled'}
+            </p>
           </div>
-          <span className={`w-2 h-2 rounded-full ${enabled ? 'bg-primary shadow-[0_0_6px_hsl(var(--primary))]' : 'bg-muted-foreground/30'}`} />
+          <span
+            className="w-2 h-2 rounded-full shrink-0"
+            style={{ backgroundColor: enabled ? accentHex : mutedInk, opacity: enabled ? 1 : 0.35 }}
+          />
         </div>
 
         {/* Scaled preview viewport */}
-        <div className="relative overflow-hidden" style={{ height: 180, background: meta.bg }}>
-          {/* Scanline overlay for terminal style */}
-          {style === 'terminal' && (
-            <div className="absolute inset-0 pointer-events-none opacity-[0.04] z-10"
-              style={{ backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,1) 2px, rgba(0,0,0,1) 4px)' }} />
-          )}
-
-          {/* Ambient glow */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="w-32 h-32 rounded-full" style={{
-              background: `radial-gradient(circle, ${colors[0]}25 0%, transparent 70%)`,
-              filter: 'blur(20px)',
-              animation: 'pulse 3s ease-in-out infinite',
-            }} />
-            {colors[1] && (
-              <div className="absolute w-24 h-24 rounded-full" style={{
-                background: `radial-gradient(circle, ${colors[1]}15 0%, transparent 70%)`,
-                filter: 'blur(15px)',
-                animation: 'pulse 2.5s ease-in-out infinite reverse',
-              }} />
-            )}
+        <div
+          className="relative overflow-hidden flex flex-col items-center justify-center px-4 text-center"
+          style={{
+            height: 118,
+            backgroundColor: surfaceBg,
+            backgroundImage: `linear-gradient(to right, ${gridColor} 1px, transparent 1px), linear-gradient(to bottom, ${gridColor} 1px, transparent 1px)`,
+            backgroundSize: '28px 28px',
+          }}
+        >
+          <div
+            className="font-normal leading-none"
+            style={{
+              fontFamily: '"Cormorant Garamond", Georgia, serif',
+              fontSize: primaryText.length > 10 ? '1.35rem' : '1.85rem',
+              color: inkColor,
+            }}
+          >
+            {primaryText}
           </div>
 
-          {/* Static preview content */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4">
-            {/* Primary text preview */}
-            <div className="text-center">
-              <div
-                className="font-bold leading-tight"
-                style={{
-                  fontSize: primaryText.length > 10 ? '1.1rem' : '1.5rem',
-                  color: colors[0],
-                  textShadow: `0 0 20px ${colors[0]}aa, 0 0 40px ${colors[0]}44`,
-                  fontFamily: style === 'terminal' ? 'monospace' : undefined,
-                }}
-              >
-                {style === 'terminal' ? `> ${primaryText}` : primaryText}
-              </div>
-            </div>
+          <div className="w-12 h-px my-2" style={{ backgroundColor: accentHex }} />
 
-            {/* Divider */}
-            <div className="w-12 h-px" style={{ background: `linear-gradient(90deg, transparent, ${colors[1] || colors[0]}, transparent)` }} />
-
-            {/* Subtitle */}
+          {subtitle && (
             <div
-              className="text-[10px] font-bold tracking-[0.4em] uppercase"
-              style={{
-                color: colors[1] || colors[0],
-                opacity: 0.8,
-              }}
+              className="text-[11px] italic tracking-[0.16em]"
+              style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', color: inkColor, opacity: 0.85 }}
             >
               {subtitle}
             </div>
+          )}
 
-            {/* Tagline */}
-            <div className="text-[9px] tracking-[0.3em] uppercase" style={{ color: `${colors[2] || colors[0]}60` }}>
+          {tagline && (
+            <div
+              className="text-[9px] font-mono uppercase tracking-[0.18em] mt-1"
+              style={{ color: mutedInk }}
+            >
               {tagline}
             </div>
-          </div>
-
-          {/* Style-specific decoration */}
-          {style === 'pulse' && (
-            <svg className="absolute bottom-0 left-0 right-0 w-full opacity-40" height="30" viewBox="0 0 280 30" fill="none">
-              <path d="M 0,15 L 40,15 L 50,5 L 60,25 L 70,15 L 90,15 L 100,8 L 110,22 L 120,15 L 280,15"
-                stroke={colors[0]} strokeWidth="1.5" strokeLinecap="round" fill="none" />
-            </svg>
-          )}
-          {(style === 'namaste' || style === 'creative') && (
-            <svg className="absolute inset-0 w-full h-full opacity-20 pointer-events-none" viewBox="0 0 280 180" fill="none">
-              <defs>
-                <linearGradient id="prev-grad" x1="0%" y1="100%" x2="100%" y2="0%">
-                  {colors.map((c, i) => <stop key={i} offset={`${(i / (colors.length - 1)) * 100}%`} stopColor={c} />)}
-                </linearGradient>
-              </defs>
-              <path d="M 20,160 C 20,80 260,120 260,20" stroke="url(#prev-grad)" strokeWidth="2" strokeLinecap="round" fill="none" />
-            </svg>
-          )}
-          {style === 'academic' && (
-            <div className="absolute top-2 right-3 text-2xl opacity-40">🎓</div>
-          )}
-          {style === 'minimal' && (
-            <div className="absolute inset-0 border border-white/5 m-3 rounded-lg pointer-events-none" />
           )}
 
-          {/* Playing animation overlay */}
-          {isPlaying && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm z-20 animate-in fade-in">
-              <div className="text-center">
-                <div className="text-2xl mb-1 animate-bounce">{meta.icon}</div>
-                <p className="text-[9px] text-white/70 uppercase tracking-widest">Playing…</p>
-              </div>
-            </div>
-          )}
-
-          {/* Disabled overlay */}
           {!enabled && (
-            <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-10">
-              <p className="text-[9px] text-white/40 uppercase tracking-widest font-bold">Intro Disabled</p>
+            <div className="absolute inset-0 bg-background/80 backdrop-blur-xs flex items-center justify-center z-10">
+              <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">Intro Disabled</p>
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-3 flex items-center justify-between border-t border-border/30 bg-muted/5">
-          <div className="text-[9px] text-muted-foreground/60 font-mono">
-            {(duration / 1000).toFixed(1)}s · {meta.label}
-          </div>
+        <div className="px-3.5 py-2 flex items-center justify-between border-t border-border bg-secondary/30">
+          <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+            {(duration / 1000).toFixed(1)}s · Upward Curtain
+          </span>
           <button
+            type="button"
             onClick={handlePlay}
             disabled={!enabled}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-            title="Preview the full intro transition"
+            className="px-2.5 py-1 rounded text-[11px] font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
           >
-            ▶ Play Preview
+            Play Preview
           </button>
         </div>
       </div>
@@ -488,18 +428,315 @@ const IntroPreviewCard: React.FC<IntroPreviewCardProps> = ({ settings }) => {
   );
 };
 
+// ─── Site Appearance Live Preview Card ───────────────────────────────────────
+interface PreviewThemeTokens {
+  presetLabel: string;
+  modeLabel: string;
+  surfaceBg: string;
+  surfacePattern?: string;
+  surfacePatternSize?: string;
+  cardBg: string;
+  ink: string;
+  muted: string;
+  borderClr: string;
+  accentHex: string;
+  accentText: string;
+  fontName: string;
+  bodyFontName: string;
+  monoFontName: string;
+  fontHref: string;
+  borderRadius: string;
+  borderWidth: string;
+  cardShadow: string;
+}
+
+const getContrastTextForHex = (hex: string): string => {
+  const clean = hex.replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? `${clean[0]}${clean[0]}${clean[1]}${clean[1]}${clean[2]}${clean[2]}`
+      : clean;
+  if (full.length < 6) return '#0B0C0E';
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if ([r, g, b].some(Number.isNaN)) return '#0B0C0E';
+  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luma > 0.58 ? '#0B0C0E' : '#FFFFFF';
+};
+
+const formatStudioTokenLabel = (raw: string): string =>
+  raw
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const getAppearancePreviewTheme = (settings: Record<string, any>, isDark: boolean): PreviewThemeTokens => {
+  const rawPreset = settings?.themePreset;
+  const preset: ThemePreset =
+    rawPreset === 'hand-drawn' ||
+    rawPreset === 'print-editorial' ||
+    rawPreset === 'observatory'
+      ? rawPreset
+      : 'editorial';
+
+  const presetDefault = THEME_PRESET_DEFAULTS[preset];
+  const rawPrimary = settings?.themePrimaryColor?.trim();
+  const customAccent =
+    rawPrimary && rawPrimary.toLowerCase() !== '#6366f1'
+      ? rawPrimary
+      : presetDefault.accentColor;
+  const rawFont = settings?.themeFontFamily?.trim();
+  const effectiveFont =
+    rawFont && rawFont !== 'Poppins' ? rawFont : presetDefault.fontFamily;
+  const dynamicFontHref = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(effectiveFont)}:wght@500;700&display=swap`;
+
+  if (preset === 'hand-drawn') {
+    return {
+      presetLabel: 'Hand-Drawn',
+      modeLabel: 'Light · Sketchbook',
+      surfaceBg: '#FDFBF7',
+      surfacePattern: 'radial-gradient(#e5e0d8 1px, transparent 1px)',
+      surfacePatternSize: '12px 12px',
+      cardBg: '#FFFFFF',
+      ink: '#2D2D2D',
+      muted: '#595959',
+      borderClr: '#2D2D2D',
+      accentHex: customAccent,
+      accentText: getContrastTextForHex(customAccent),
+      fontName: effectiveFont,
+      bodyFontName: 'Patrick Hand',
+      monoFontName: 'JetBrains Mono',
+      fontHref: `${dynamicFontHref}&family=Kalam:wght@500;700&family=Patrick+Hand`,
+      borderRadius: '255px 15px 225px 15px / 15px 225px 15px 255px',
+      borderWidth: '2px',
+      cardShadow: '3px 3px 0px 0px #2d2d2d',
+    };
+  }
+
+  if (preset === 'print-editorial') {
+    return {
+      presetLabel: 'Print Editorial',
+      modeLabel: isDark ? 'Dark · Press' : 'Light · Bone',
+      surfaceBg: isDark ? '#241A12' : '#E7E2D8',
+      cardBg: isDark ? '#2E2218' : '#EFEBE3',
+      ink: isDark ? '#E7E2D8' : '#241A12',
+      muted: isDark ? '#BAAC9E' : '#5C4D40',
+      borderClr: isDark ? '#665848' : '#423326',
+      accentHex: customAccent,
+      accentText: getContrastTextForHex(customAccent),
+      fontName: effectiveFont,
+      bodyFontName: 'Plus Jakarta Sans',
+      monoFontName: 'Martian Mono',
+      fontHref: `${dynamicFontHref}&family=Martian+Mono:wght@400;600`,
+      borderRadius: '0px',
+      borderWidth: '1.5px',
+      cardShadow: 'none',
+    };
+  }
+
+  if (preset === 'observatory') {
+    return {
+      presetLabel: 'Observatory',
+      modeLabel: isDark ? 'Dark · Navy' : 'Light · Sand',
+      surfaceBg: isDark ? '#0B2030' : '#EFDFC5',
+      cardBg: isDark ? '#102B3F' : '#F7EFE2',
+      ink: isDark ? '#EFDFC5' : '#0B2030',
+      muted: isDark ? '#CCC0AC' : '#344E66',
+      borderClr: isDark ? '#244257' : '#A4B8C9',
+      accentHex: customAccent,
+      accentText: getContrastTextForHex(customAccent),
+      fontName: effectiveFont,
+      bodyFontName: 'Plus Jakarta Sans',
+      monoFontName: 'IBM Plex Mono',
+      fontHref: `${dynamicFontHref}&family=IBM+Plex+Mono:wght@400;600`,
+      borderRadius: '4px',
+      borderWidth: '1px',
+      cardShadow: 'none',
+    };
+  }
+
+  return {
+    presetLabel: 'Editorial',
+    modeLabel: isDark ? 'Dark' : 'Light',
+    surfaceBg: isDark ? '#0B0C0E' : '#FBFBF9',
+    cardBg: isDark ? '#121417' : '#FFFFFF',
+    ink: isDark ? '#F4F4F5' : '#09090B',
+    muted: isDark ? '#A1A1AA' : '#52525B',
+    borderClr: isDark ? '#23262D' : '#E4E4E7',
+    accentHex: customAccent,
+    accentText: getContrastTextForHex(customAccent),
+    fontName: effectiveFont,
+    bodyFontName: 'Plus Jakarta Sans',
+    monoFontName: 'JetBrains Mono',
+    fontHref: dynamicFontHref,
+    borderRadius: '0.375rem',
+    borderWidth: '1px',
+    cardShadow: 'none',
+  };
+};
+
+interface SiteAppearancePreviewCardProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  settings: Record<string, any>;
+  isDark: boolean;
+}
+
+const SiteAppearancePreviewCard: React.FC<SiteAppearancePreviewCardProps> = ({ settings, isDark }) => {
+  const theme = getAppearancePreviewTheme(settings, isDark);
+
+  const heroLayout = settings?.heroLayout || DESIGN_STUDIO_DEFAULTS.heroLayout;
+  const heroBgFx = settings?.heroBackgroundEffect || DESIGN_STUDIO_DEFAULTS.heroBackgroundEffect;
+  const projectsLayout = settings?.projectsLayout || DESIGN_STUDIO_DEFAULTS.projectsLayout;
+  const timelineLayout = settings?.timelineLayout || DESIGN_STUDIO_DEFAULTS.timelineLayout;
+  const cursorEffect = settings?.cursorEffect || DESIGN_STUDIO_DEFAULTS.cursorEffect;
+
+  const activeChips = [
+    { label: 'Hero', value: heroLayout, active: heroLayout !== 'editorial' },
+    { label: 'FX', value: heroBgFx, active: heroBgFx !== 'none' },
+    { label: 'Projects', value: projectsLayout, active: projectsLayout !== 'grid' },
+    { label: 'Timeline', value: timelineLayout, active: timelineLayout !== 'rows' },
+    { label: 'Cursor', value: cursorEffect, active: cursorEffect !== 'none' },
+  ];
+
+  return (
+    <div className="bg-card border border-border rounded-xl overflow-hidden shrink-0">
+      <link rel="stylesheet" href={theme.fontHref} />
+      <div className="px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xs font-semibold text-foreground truncate">Site Appearance</span>
+          <span className="px-1.5 py-0.5 text-[9px] font-mono rounded bg-primary/10 text-primary border border-primary/20 shrink-0">
+            {theme.presetLabel}
+          </span>
+        </div>
+        <span className="text-[10px] font-mono text-muted-foreground shrink-0">{theme.modeLabel}</span>
+      </div>
+
+      <div
+        className="p-3.5 space-y-2.5"
+        style={{
+          backgroundColor: theme.surfaceBg,
+          backgroundImage: theme.surfacePattern,
+          backgroundSize: theme.surfacePatternSize,
+          fontFamily: `"${theme.bodyFontName}", sans-serif`,
+        }}
+      >
+        <div className="flex items-center justify-between pb-2" style={{ borderBottom: `1px solid ${theme.borderClr}` }}>
+          <span
+            className="text-xs font-bold"
+            style={{ color: theme.ink, fontFamily: `"${theme.fontName}", sans-serif` }}
+          >
+            Shivansh<span style={{ color: theme.accentHex }}>.</span>
+          </span>
+          <span
+            className="text-[9px]"
+            style={{ color: theme.muted, fontFamily: `"${theme.monoFontName}", monospace` }}
+          >
+            Projects · Skills · Blog
+          </span>
+        </div>
+
+        <div>
+          <div
+            className="text-sm font-bold leading-snug"
+            style={{ color: theme.ink, fontFamily: `"${theme.fontName}", sans-serif` }}
+          >
+            Building End-to-End AI &amp; Voice Systems
+          </div>
+          <p className="text-[10px] mt-1 leading-relaxed" style={{ color: theme.muted }}>
+            Low-latency agents and retrieval pipelines.
+          </p>
+        </div>
+
+        <div
+          className="p-2.5 flex items-center justify-between"
+          style={{
+            backgroundColor: theme.cardBg,
+            borderColor: theme.borderClr,
+            borderStyle: 'solid',
+            borderWidth: theme.borderWidth,
+            borderRadius: theme.borderRadius,
+            boxShadow: theme.cardShadow,
+          }}
+        >
+          <span
+            className="text-[9px] uppercase"
+            style={{ color: theme.muted, fontFamily: `"${theme.monoFontName}", monospace` }}
+          >
+            E2E Latency
+          </span>
+          <span
+            className="text-[11px] font-semibold tabular-nums"
+            style={{ color: theme.accentHex, fontFamily: `"${theme.monoFontName}", monospace` }}
+          >
+            &lt; 800ms
+          </span>
+        </div>
+
+        <div className="flex gap-2 pt-1">
+          <div
+            className="px-3 py-1.5 text-[10px] font-semibold"
+            style={{
+              backgroundColor: theme.accentHex,
+              color: theme.accentText,
+              borderRadius: theme.borderRadius,
+              border: theme.presetLabel === 'Hand-Drawn' ? `1.5px solid ${theme.borderClr}` : 'none',
+              boxShadow: theme.presetLabel === 'Hand-Drawn' ? '2px 2px 0px 0px #2d2d2d' : 'none',
+            }}
+          >
+            View Projects →
+          </div>
+          <div
+            className="px-3 py-1.5 text-[10px] font-medium"
+            style={{
+              borderColor: theme.borderClr,
+              borderStyle: 'solid',
+              borderWidth: theme.borderWidth,
+              borderRadius: theme.borderRadius,
+              color: theme.ink,
+              backgroundColor: theme.cardBg,
+              boxShadow: theme.presetLabel === 'Hand-Drawn' ? '2px 2px 0px 0px #2d2d2d' : 'none',
+            }}
+          >
+            Contact
+          </div>
+        </div>
+
+        {/* Active Design Studio Layout & FX Chips */}
+        <div
+          className="pt-2.5 flex flex-wrap gap-1.5"
+          style={{ borderTop: `1px solid ${theme.borderClr}` }}
+        >
+          {activeChips.map((chip) => (
+            <span
+              key={chip.label}
+              className="px-1.5 py-0.5 text-[9px] leading-tight"
+              style={{
+                fontFamily: `"${theme.monoFontName}", monospace`,
+                backgroundColor: theme.cardBg,
+                color: chip.active ? theme.ink : theme.muted,
+                borderStyle: 'solid',
+                borderWidth: '1px',
+                borderColor: chip.active ? theme.accentHex : theme.borderClr,
+                borderRadius: theme.presetLabel === 'Print Editorial' ? '0px' : '4px',
+              }}
+            >
+              {chip.label}: {formatStudioTokenLabel(String(chip.value))}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="px-4 py-2 border-t border-border bg-secondary/30 flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+        <span className="truncate">{theme.fontName}</span>
+        <span>{theme.accentHex}</span>
+      </div>
+    </div>
+  );
+};
+
 // ─── Intro & Transitions Settings Panel ─────────────────────────────────────
-type IntroStyleKey = 'namaste' | 'pulse' | 'academic' | 'terminal' | 'minimal' | 'creative';
-
-const INTRO_STYLES: { key: IntroStyleKey; label: string; icon: string; desc: string; bg: string }[] = [
-  { key: 'namaste', label: 'Namaste', icon: '🙏', desc: 'Spiritual / Wellness / Portfolio', bg: 'from-blue-900/30 to-violet-900/30' },
-  { key: 'pulse', label: 'Pulse', icon: '💓', desc: 'Medical / Healthcare / Clinic', bg: 'from-emerald-900/30 to-teal-900/30' },
-  { key: 'academic', label: 'Academic', icon: '🎓', desc: 'Education / University / School', bg: 'from-amber-900/30 to-orange-900/30' },
-  { key: 'terminal', label: 'Terminal', icon: '💻', desc: 'Tech / Developer / SaaS', bg: 'from-green-900/30 to-cyan-900/30' },
-  { key: 'minimal', label: 'Minimal', icon: '✦', desc: 'Any / Clean / Professional', bg: 'from-slate-800/30 to-slate-900/30' },
-  { key: 'creative', label: 'Creative', icon: '🎨', desc: 'Agency / Design Studio / Brand', bg: 'from-orange-900/30 to-purple-900/30' },
-];
-
 interface IntroSettingsPanelProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   settings: Record<string, any>;
@@ -512,175 +749,159 @@ const IntroSettingsPanel: React.FC<IntroSettingsPanelProps> = ({ settings, onUpd
   const [isOpen, setIsOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const enabled = settings.introEnabled !== false;
-  const currentStyle: IntroStyleKey = (settings.introStyle as IntroStyleKey) || 'namaste';
+  const duration = Math.max(1200, Math.min(Number(settings.introDuration) || 1700, 2400));
   const handleComplete = useCallback(() => setIsPlaying(false), []);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const update = (key: string, value: any) => onUpdate({ ...settings, [key]: value });
 
   return (
-    <div className="border-t border-border/40 pt-6">
+    <div className="p-4">
       <AnimatePresence>
         {isPlaying && (
           <IntroTransition
             key="intro-settings-overlay"
-            style={currentStyle}
             primaryText={settings.introPrimaryText || 'नमस्ते'}
             subtitle={settings.introSubtitle || 'Namaste'}
-            tagline={settings.introTagline || 'Welcome to my universe'}
-            colors={settings.introColors}
-            duration={settings.introDuration || 3000}
+            tagline={settings.introTagline || 'Shivansh Vyas · AI Engineering'}
+            duration={duration}
             onComplete={handleComplete}
           />
         )}
       </AnimatePresence>
 
-      {/* Section header — collapsible */}
-      <button
-        onClick={() => setIsOpen(v => !v)}
-        className="w-full flex items-center justify-between mb-4 group"
-      >
-        <h3 className="text-lg font-bold flex items-center gap-2 group-hover:text-primary transition-colors">
-          <span className="text-xl">🎬</span> Intro &amp; Transitions
+      {/* Section header */}
+      <div className="w-full flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setIsOpen(v => !v)}
+          aria-expanded={isOpen}
+          className="flex-1 flex items-center gap-2.5 min-w-0 text-left group rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Sparkles size={15} className="text-muted-foreground shrink-0" aria-hidden="true" />
+          <h3 className="text-sm font-bold truncate group-hover:text-primary transition-colors">
+            Intro &amp; Curtain Greeting
+          </h3>
           {enabled && (
-            <span className="ml-2 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest rounded-full bg-primary/15 text-primary border border-primary/20">Active</span>
+            <span className="px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded bg-primary/10 text-primary border border-primary/20 shrink-0 whitespace-nowrap">
+              Active
+            </span>
           )}
-        </h3>
-        <div className="flex items-center gap-3">
+        </button>
+        <div className="flex items-center gap-2 shrink-0">
           {enabled && (
             <button
-              onClick={(e) => { e.stopPropagation(); setIsPlaying(true); }}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 active:scale-95 transition-all shadow-sm"
-              title="Preview the full intro transition"
+              type="button"
+              onClick={() => setIsPlaying(true)}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors whitespace-nowrap shrink-0"
             >
-              ▶ Play Preview
+              Play Preview
             </button>
           )}
-          <ChevronDown size={16} className={`text-muted-foreground transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+          <button
+            type="button"
+            onClick={() => setIsOpen(v => !v)}
+            aria-label={isOpen ? 'Collapse Intro settings' : 'Expand Intro settings'}
+            className="p-1 text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ChevronDown size={15} className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+          </button>
         </div>
-      </button>
+      </div>
 
       {isOpen && (
-        <div className="space-y-5 animate-in fade-in duration-200">
-          {enabled && (
-            <div className="sm:hidden flex justify-end">
-              <button
-                onClick={() => setIsPlaying(true)}
-                className="flex items-center gap-1.5 px-4 py-2 w-full justify-center rounded-xl text-sm font-bold bg-primary text-primary-foreground hover:bg-primary/90 active:scale-95 transition-all shadow-md"
-              >
-                ▶ Play Fullscreen Preview
-              </button>
-            </div>
-          )}
+        <div className="space-y-4 mt-4 pt-4 border-t border-border">
           {/* Enable / Disable toggle */}
-          <div className={`p-4 rounded-2xl border flex items-center justify-between gap-4 transition-all duration-300 ${enabled ? 'border-primary/30 bg-primary/5' : 'border-border/50 bg-muted/10'}`}>
-            <div className="flex items-center gap-3">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg transition-all duration-300 ${enabled ? 'bg-primary/15' : 'bg-muted/40 opacity-50'}`}>🎬</div>
-              <div>
-                <p className="font-bold text-sm">Show Site Intro</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{enabled ? 'Intro screen plays on first visit' : 'Visitors go directly to the site'}</p>
-              </div>
+          <div className="p-3.5 rounded-lg border border-border bg-secondary/30 flex items-center justify-between gap-4">
+            <div>
+              <p className="font-semibold text-sm">Show Editorial Curtain on First Visit</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {enabled
+                  ? 'Plays once per browser session before lifting to reveal the Hero.'
+                  : 'Disabled — visitors land directly on the Hero.'}
+              </p>
             </div>
             <button
+              type="button"
               onClick={() => update('introEnabled', !enabled)}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-all duration-200 ${enabled ? 'bg-primary border-primary shadow-[0_0_10px_hsl(var(--primary)/0.4)]' : 'bg-muted border-border/60'}`}
-              role="switch" aria-checked={enabled}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-colors ${enabled ? 'bg-primary border-primary' : 'bg-muted border-border'}`}
+              role="switch"
+              aria-checked={enabled}
             >
-              <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+              <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
             </button>
           </div>
 
-          {/* Collapsed when disabled */}
           {enabled && (
             <>
-              {/* Style picker */}
-              <div className="space-y-2.5">
-                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block">Transition Style</label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {INTRO_STYLES.map(s => (
-                    <button
-                      key={s.key}
-                      onClick={() => update('introStyle', s.key)}
-                      className={`relative p-3 rounded-xl border text-left transition-all duration-200 bg-gradient-to-br ${s.bg} ${currentStyle === s.key
-                          ? 'border-primary/50 shadow-[0_0_14px_hsl(var(--primary)/0.25)] ring-1 ring-primary/30'
-                          : 'border-border/40 hover:border-border/70'
-                        }`}
-                    >
-                      {currentStyle === s.key && (
-                        <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary shadow-[0_0_6px_hsl(var(--primary))]" />
-                      )}
-                      <div className="text-xl mb-1">{s.icon}</div>
-                      <div className="text-xs font-bold text-foreground">{s.label}</div>
-                      <div className="text-[9px] text-muted-foreground/70 leading-tight mt-0.5">{s.desc}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Text fields group */}
-              <div className="p-4 rounded-2xl border border-border/40 bg-muted/5 space-y-4">
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Content</p>
-
-                {/* Primary text */}
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-muted-foreground/80 uppercase tracking-wider block">
-                    Primary Text
-                    <span className="ml-2 font-normal normal-case text-muted-foreground/50">Big display text (e.g. नमस्ते, Hello, Welcome)</span>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground block">
+                    Primary Greeting
                   </label>
                   <input
                     type="text"
                     value={settings.introPrimaryText ?? 'नमस्ते'}
                     onChange={e => update('introPrimaryText', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-border/50 bg-background/60 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-all"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm focus:outline-none focus:border-primary"
                     placeholder="e.g. नमस्ते"
                   />
                 </div>
-
-                {/* Subtitle */}
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-muted-foreground/80 uppercase tracking-wider block">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground block">
                     Subtitle
-                    <span className="ml-2 font-normal normal-case text-muted-foreground/50">Appears below in smaller text</span>
                   </label>
                   <input
                     type="text"
                     value={settings.introSubtitle ?? 'Namaste'}
                     onChange={e => update('introSubtitle', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-border/50 bg-background/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-all"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm focus:outline-none focus:border-primary"
                     placeholder="e.g. Namaste"
-                  />
-                </div>
-
-                {/* Tagline */}
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-muted-foreground/80 uppercase tracking-wider block">
-                    Tagline
-                    <span className="ml-2 font-normal normal-case text-muted-foreground/50">Smallest line at the bottom</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.introTagline ?? 'Welcome to my universe'}
-                    onChange={e => update('introTagline', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-border/50 bg-background/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-all"
-                    placeholder="e.g. Welcome to my universe"
                   />
                 </div>
               </div>
 
-              {/* Duration slider */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground block">
+                  Mono Signature Tagline
+                </label>
+                <input
+                  type="text"
+                  value={settings.introTagline ?? 'Shivansh Vyas · AI Engineering'}
+                  onChange={e => update('introTagline', e.target.value)}
+                  className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm font-mono focus:outline-none focus:border-primary"
+                  placeholder="Shivansh Vyas · AI Engineering"
+                />
+              </div>
+
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Duration</label>
-                  <span className="text-xs font-bold text-primary">{((settings.introDuration ?? 3000) / 1000).toFixed(1)}s</span>
+                  <label className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                    Curtain Duration
+                  </label>
+                  <span className="text-xs font-mono font-semibold text-primary">
+                    {(duration / 1000).toFixed(1)}s
+                  </span>
                 </div>
                 <input
-                  type="range" min={1500} max={6000} step={250}
-                  value={settings.introDuration ?? 3000}
+                  type="range"
+                  min={1200}
+                  max={2400}
+                  step={100}
+                  value={duration}
                   onChange={e => update('introDuration', Number(e.target.value))}
                   className="w-full h-1.5 rounded-full appearance-none bg-muted accent-primary cursor-pointer"
                 />
-                <div className="flex justify-between text-[9px] text-muted-foreground/50">
-                  <span>1.5s (snappy)</span><span>6s (cinematic)</span>
+                <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+                  <span>1.2s (brisk)</span>
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaying(true)}
+                    className="text-primary hover:underline"
+                  >
+                    Play preview now
+                  </button>
+                  <span>2.4s (measured)</span>
                 </div>
               </div>
             </>
@@ -707,35 +928,10 @@ export const UnifiedAdminDashboard = () => {
   } = useCMSState();
 
   const { theme } = useTheme();
-  const resolvedTheme = theme === 'system' 
+  const resolvedTheme = theme === 'system'
     ? (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
     : theme;
   const isDark = resolvedTheme === 'dark';
-
-  const previewRopeLightSettings = useMemo(() => {
-    const s = previewData?.settings || {};
-    const colors = isDark
-      ? (s.ropeLightColorsDark && s.ropeLightColorsDark.length > 0 ? s.ropeLightColorsDark : (s.ropeLightColors || ['#eab308', '#67e8f9', '#6366f1', '#a855f7']))
-      : (s.ropeLightColorsLight && s.ropeLightColorsLight.length > 0 ? s.ropeLightColorsLight : (s.ropeLightColors || ['#eab308', '#67e8f9', '#6366f1', '#a855f7']));
-
-    const glow = isDark
-      ? (s.ropeLightGlowIntensityDark ?? s.ropeLightGlowIntensity ?? 3)
-      : (s.ropeLightGlowIntensityLight ?? s.ropeLightGlowIntensity ?? 3);
-
-    const thickness = isDark
-      ? (s.ropeLightThicknessDark ?? s.ropeLightThickness ?? 1.5)
-      : (s.ropeLightThicknessLight ?? s.ropeLightThickness ?? 1.5);
-
-    const speed = isDark
-      ? (s.ropeLightSpeedDark ?? s.ropeLightSpeed ?? 12)
-      : (s.ropeLightSpeedLight ?? s.ropeLightSpeed ?? 12);
-
-    const sharpSpeed = isDark
-      ? (s.sharpLightSpeedDark ?? s.sharpLightSpeed ?? s.ropeLightSpeedDark ?? s.ropeLightSpeed ?? 12)
-      : (s.sharpLightSpeedLight ?? s.sharpLightSpeed ?? s.ropeLightSpeedLight ?? s.ropeLightSpeed ?? 12);
-
-    return { colors, glow, thickness, speed, sharpSpeed };
-  }, [previewData?.settings, isDark]);
 
   const {
     setPreviewMode,
@@ -757,7 +953,7 @@ export const UnifiedAdminDashboard = () => {
     ? (isSuperAdmin ? "⚡ Master Shivansh" : "Masterji")
     : null;
 
-  const [activeTab, setActiveTab] = useState<'portfolio' | 'projects' | 'blog' | 'knowledge' | 'settings' | 'history' | 'logs'>('portfolio');
+  const [activeTab, setActiveTab] = useState<'portfolio' | 'projects' | 'blog' | 'knowledge' | 'resumes' | 'settings' | 'history' | 'logs'>('portfolio');
   const [localActiveSection, setLocalActiveSection] = useState<string>('hero');
   const [isMinimized, setIsMinimized] = useState(() => {
     if (typeof window !== "undefined") {
@@ -816,6 +1012,73 @@ export const UnifiedAdminDashboard = () => {
     updatePreviewSection('blog', blogPosts);
   }, [updatePreviewSection]);
 
+  const handleResetEditorialDefaults = useCallback(() => {
+    const updated = {
+      ...previewData.settings,
+      ...DESIGN_STUDIO_DEFAULTS,
+      themePrimaryColor: THEME_PRESET_DEFAULTS.editorial.accentColor,
+      themeAccentColor: THEME_PRESET_DEFAULTS.editorial.accentColor,
+      themeBackgroundColor: '#0B0C0E',
+      themeFontFamily: THEME_PRESET_DEFAULTS.editorial.fontFamily,
+    };
+    updatePreviewSection('settings', updated);
+    toast.success('Reset to Clean Editorial defaults');
+  }, [previewData.settings, updatePreviewSection]);
+
+  const activeThemePreset: ThemePreset =
+    previewData.settings?.themePreset === 'hand-drawn' ||
+    previewData.settings?.themePreset === 'print-editorial' ||
+    previewData.settings?.themePreset === 'observatory'
+      ? previewData.settings.themePreset
+      : 'editorial';
+
+  const activePresetDefaults = THEME_PRESET_DEFAULTS[activeThemePreset];
+
+  const handleResetAppearanceToPresetDefault = useCallback(() => {
+    const updated = {
+      ...previewData.settings,
+      themePrimaryColor: activePresetDefaults.accentColor,
+      themeAccentColor: activePresetDefaults.accentColor,
+      themeFontFamily: activePresetDefaults.fontFamily,
+    };
+    updatePreviewSection('settings', updated);
+    toast.success(`Restored ${activePresetDefaults.accentLabel} & ${activePresetDefaults.fontFamily} default`);
+  }, [previewData.settings, activePresetDefaults, updatePreviewSection]);
+
+  const handleSaveSettingsLocal = () => saveContent('settings', previewData.settings || {});
+
+  const handleCommitSettingsToGitHub = async () => {
+    const prevForce = forceLocalMode;
+    setForceLocalMode(false);
+    await saveContent('settings', previewData.settings || {});
+    setForceLocalMode(prevForce);
+  };
+
+  const renderSettingsSaveActions = () => (
+    <div className="flex gap-3">
+      {isLocalEnvironment && (
+        <button
+          type="button"
+          disabled={isLoading}
+          onClick={handleSaveSettingsLocal}
+          className="px-4 py-2 bg-secondary text-foreground border border-border rounded-md font-medium text-xs flex items-center gap-2 hover:bg-secondary/80 disabled:opacity-50 transition-colors"
+        >
+          {isLoading ? <RefreshCw size={13} className="animate-spin" aria-hidden="true" /> : <Save size={13} aria-hidden="true" />}
+          Save Local
+        </button>
+      )}
+      <button
+        type="button"
+        disabled={isLoading}
+        onClick={handleCommitSettingsToGitHub}
+        className="px-4 py-2 bg-primary text-primary-foreground rounded-md font-medium text-xs flex items-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors"
+      >
+        {isLoading ? <RefreshCw size={13} className="animate-spin" aria-hidden="true" /> : <Github size={13} aria-hidden="true" />}
+        Commit to GitHub
+      </button>
+    </div>
+  );
+
   const handleFormChange = useCallback((data: unknown) => {
     updatePreviewSection(localActiveSection, data);
   }, [localActiveSection, updatePreviewSection]);
@@ -828,6 +1091,10 @@ export const UnifiedAdminDashboard = () => {
   const sessionChanges = useMemo(() => {
     return getChangesSummary(liveData, previewData);
   }, [liveData, previewData]);
+
+  const hasSettingsChanges = useMemo(() => {
+    return JSON.stringify(liveData.settings || {}) !== JSON.stringify(previewData.settings || {});
+  }, [liveData.settings, previewData.settings]);
 
   // Sync statuses helper
   const syncStatus = useMemo(() => {
@@ -958,10 +1225,15 @@ export const UnifiedAdminDashboard = () => {
 
       logger.addLog({ action: "SAVE_DATA", status: "pending", message: `Saving ${sectionKey}...` });
 
+      const token = sessionStorage.getItem("adminAuthToken") || "";
       const res = await fetch("/api/cms-save", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
+          token,
           role: userRole,
           filePath,
           sectionKey,
@@ -1188,6 +1460,23 @@ export const UnifiedAdminDashboard = () => {
               </div>
             )}
 
+            {activeTab === 'resumes' && (
+              <div className="relative flex-1 overflow-hidden flex flex-col h-full w-full bg-background/50">
+                <ResumesRagAdmin
+                  mode={(forceLocalMode || cmsMode === 'local') ? 'local' : 'github'}
+                  resumeLinks={previewMode ? previewData.resume : liveData.resume}
+                  onSaveResume={async (nextResume) => {
+                    updatePreviewSection('resume', nextResume);
+                    const res = await saveContent('resume', nextResume);
+                    if (res?.success && !safeMode) {
+                      updateLiveSection('resume', nextResume);
+                    }
+                    return res;
+                  }}
+                />
+              </div>
+            )}
+
             {activeTab === 'history' && (
               <div className="flex-1 overflow-y-auto p-4 sm:p-6">
                 <div className="flex items-center justify-between mb-4">
@@ -1258,26 +1547,33 @@ export const UnifiedAdminDashboard = () => {
 
             {activeTab === 'settings' && (
               <div className="flex-1 flex overflow-hidden h-full">
-                {/* Left Side: Form Editor */}
-                <div className="flex-1 overflow-y-auto p-6 space-y-3">
+                {/* Left Side: Accordion List + Sticky Footer Save Bar */}
+                <div className="flex-1 flex flex-col overflow-hidden h-full">
+                  <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
 
                   {/* ── Sync Settings ── */}
-                  <div className="border border-border/40 bg-card rounded-2xl overflow-hidden">
+                  <div className="border border-border bg-card rounded-xl overflow-hidden">
                     <button
+                      type="button"
                       onClick={() => toggleGroup('settings_sync')}
-                      className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+                      aria-expanded={openGroups.settings_sync}
+                      className="w-full flex items-center justify-between p-4 hover:bg-secondary/40 transition-colors text-left"
                     >
-                      <h3 className="text-sm font-bold flex items-center gap-2"><RefreshCw size={15} className="text-muted-foreground" /> Sync Settings</h3>
-                      <ChevronDown size={15} className={`text-muted-foreground transition-transform duration-200 ${openGroups.settings_sync ? 'rotate-180' : ''}`} />
+                      <h3 className="text-sm font-bold flex items-center gap-2.5">
+                        <RefreshCw size={15} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                        Sync Settings
+                      </h3>
+                      <ChevronDown size={15} className={`text-muted-foreground shrink-0 transition-transform duration-200 ${openGroups.settings_sync ? 'rotate-180' : ''}`} />
                     </button>
                     {openGroups.settings_sync && (
-                      <div className="px-4 pb-4 border-t border-border/40 pt-4 space-y-3 animate-in fade-in duration-200">
-                        <div className="p-4 rounded-xl border border-border/50 bg-muted/10 flex items-center justify-between gap-4">
+                      <div className="px-4 pb-4 border-t border-border pt-4 space-y-3 animate-in fade-in duration-200">
+                        <div className="p-3.5 rounded-lg border border-border bg-secondary/30 flex items-center justify-between gap-4">
                           <div>
-                            <p className="font-bold text-sm">Force Local Mode</p>
+                            <p className="font-semibold text-sm">Force Local Mode</p>
                             <p className="text-xs text-muted-foreground mt-0.5">Force-save to local filesystem instead of GitHub.</p>
                           </div>
                           <button
+                            type="button"
                             onClick={() => setForceLocalMode(!forceLocalMode)}
                             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                               forceLocalMode ? 'bg-primary border-primary shadow-[0_0_10px_hsl(var(--primary)/0.4)]' : 'bg-muted border-border/60'
@@ -1291,159 +1587,50 @@ export const UnifiedAdminDashboard = () => {
                     )}
                   </div>
 
-                  {/* ── Global Effects ── */}
-                  <div className="border border-border/40 bg-card rounded-2xl overflow-hidden">
+                  {/* ── Behavior & Performance ── */}
+                  <div className="border border-border bg-card rounded-xl overflow-hidden">
                     <button
+                      type="button"
                       onClick={() => toggleGroup('settings_effects')}
-                      className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+                      aria-expanded={openGroups.settings_effects}
+                      className="w-full flex items-center justify-between p-4 hover:bg-secondary/40 transition-colors text-left"
                     >
-                      <h3 className="text-sm font-bold flex items-center gap-2">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
-                        Global Effects
+                      <h3 className="text-sm font-bold flex items-center gap-2.5">
+                        <SlidersHorizontal size={15} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                        Behavior &amp; Scrolling
                       </h3>
-                      <ChevronDown size={15} className={`text-muted-foreground transition-transform duration-200 ${openGroups.settings_effects ? 'rotate-180' : ''}`} />
+                      <ChevronDown size={15} className={`text-muted-foreground shrink-0 transition-transform duration-200 ${openGroups.settings_effects ? 'rotate-180' : ''}`} />
                     </button>
                     {openGroups.settings_effects && (
-                      <div className="px-4 pb-4 border-t border-border/40 pt-4 space-y-3 animate-in fade-in duration-200">
-
-                        {/* Custom Cursor Toggle */}
-                        <div className={`p-4 rounded-xl border transition-all duration-300 flex items-center justify-between gap-4 ${
-                          previewData.settings?.customCursorEnabled !== false ? 'border-primary/30 bg-primary/5' : 'border-border/50 bg-muted/10'
-                        }`}>
-                          <div className="flex items-center gap-3">
-                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 ${
-                              previewData.settings?.customCursorEnabled !== false ? 'bg-primary/15 text-primary' : 'bg-muted/40 text-muted-foreground'
-                            }`}>
-                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="m4 4 7.07 17 2.51-7.39L21 11.07z" />
-                              </svg>
-                            </div>
-                            <div>
-                              <p className="font-bold text-sm">Premium Cursor Effect</p>
-                              <p className="text-xs text-muted-foreground mt-0.5">
-                                {previewData.settings?.customCursorEnabled !== false ? 'Custom trailing cursor is active' : 'System default cursor is active'}
-                              </p>
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => {
-                              const next = previewData.settings?.customCursorEnabled === false ? true : false;
-                              const updated = { ...previewData.settings, customCursorEnabled: next };
-                              updateLiveSection('settings', updated);
-                              updatePreviewSection('settings', updated);
-                            }}
-                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                              previewData.settings?.customCursorEnabled !== false ? 'bg-primary border-primary shadow-[0_0_10px_hsl(var(--primary)/0.4)]' : 'bg-muted border-border/60'
-                            }`}
-                            role="switch" aria-checked={previewData.settings?.customCursorEnabled !== false}
-                            title="Toggle premium cursor effect on/off"
-                          >
-                            <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 ${
-                              previewData.settings?.customCursorEnabled !== false ? 'translate-x-5' : 'translate-x-0.5'
-                            }`} />
-                          </button>
-                        </div>
-
-                        {/* Ambient Edge Lights Toggle */}
-                        <div className={`p-4 rounded-xl border transition-all duration-300 flex items-center justify-between gap-4 ${
-                          previewData.settings?.edgeLightsEnabled !== false ? 'border-primary/30 bg-primary/5' : 'border-border/50 bg-muted/10'
-                        }`}>
-                          <div className="flex items-center gap-3">
-                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 ${
-                              previewData.settings?.edgeLightsEnabled !== false ? 'bg-primary/15 text-primary' : 'bg-muted/40 text-muted-foreground'
-                            }`}>
-                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-                              </svg>
-                            </div>
-                            <div>
-                              <p className="font-bold text-sm">Ambient Edge Lights</p>
-                              <p className="text-xs text-muted-foreground mt-0.5">
-                                {previewData.settings?.edgeLightsEnabled !== false ? 'Glowing boundary rope lights active' : 'Edge lights disabled'}
-                              </p>
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => {
-                              const next = previewData.settings?.edgeLightsEnabled === false ? true : false;
-                              const updated = { ...previewData.settings, edgeLightsEnabled: next };
-                              updateLiveSection('settings', updated);
-                              updatePreviewSection('settings', updated);
-                            }}
-                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                              previewData.settings?.edgeLightsEnabled !== false ? 'bg-primary border-primary shadow-[0_0_10px_hsl(var(--primary)/0.4)]' : 'bg-muted border-border/60'
-                            }`}
-                            role="switch" aria-checked={previewData.settings?.edgeLightsEnabled !== false}
-                            title="Toggle ambient edge lights on/off"
-                          >
-                            <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 ${
-                              previewData.settings?.edgeLightsEnabled !== false ? 'translate-x-5' : 'translate-x-0.5'
-                            }`} />
-                          </button>
-                        </div>
-
+                      <div className="px-4 pb-4 border-t border-border pt-4 space-y-3">
                         {/* Smooth Scrolling Toggle */}
-                        <div className={`p-4 rounded-xl border transition-all duration-300 flex items-center justify-between gap-4 ${
-                          previewData.settings?.smoothScrollEnabled !== false ? 'border-primary/30 bg-primary/5' : 'border-border/50 bg-muted/10'
-                        }`}>
-                          <div className="flex items-center gap-3">
-                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 ${
-                              previewData.settings?.smoothScrollEnabled !== false ? 'bg-primary/15 text-primary' : 'bg-muted/40 text-muted-foreground'
-                            }`}>
-                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="m3 16 4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16" />
-                              </svg>
-                            </div>
-                            <div>
-                              <p className="font-bold text-sm">Smooth Scrolling</p>
-                              <p className="text-xs text-muted-foreground mt-0.5">
-                                {previewData.settings?.smoothScrollEnabled !== false ? 'Lenis inertial scrolling active' : 'Standard system scrolling active'}
-                              </p>
-                            </div>
+                        <div className="p-3.5 rounded-lg border border-border bg-secondary/30 flex items-center justify-between gap-4">
+                          <div>
+                            <p className="font-semibold text-sm">Smooth Inertial Scrolling</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              {previewData.settings?.smoothScrollEnabled !== false
+                                ? 'Lenis smooth wheel scrolling is active'
+                                : 'Native browser scrolling is active'}
+                            </p>
                           </div>
                           <button
+                            type="button"
                             onClick={() => {
                               const next = previewData.settings?.smoothScrollEnabled === false ? true : false;
                               const updated = { ...previewData.settings, smoothScrollEnabled: next };
                               updateLiveSection('settings', updated);
                               updatePreviewSection('settings', updated);
                             }}
-                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                              previewData.settings?.smoothScrollEnabled !== false ? 'bg-primary border-primary shadow-[0_0_10px_hsl(var(--primary)/0.4)]' : 'bg-muted border-border/60'
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 transition-colors ${
+                              previewData.settings?.smoothScrollEnabled !== false ? 'bg-primary border-primary' : 'bg-muted border-border'
                             }`}
-                            role="switch" aria-checked={previewData.settings?.smoothScrollEnabled !== false}
+                            role="switch"
+                            aria-checked={previewData.settings?.smoothScrollEnabled !== false}
                             title="Toggle smooth scrolling on/off"
                           >
-                            <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 ${
+                            <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
                               previewData.settings?.smoothScrollEnabled !== false ? 'translate-x-5' : 'translate-x-0.5'
                             }`} />
-                          </button>
-                        </div>
-
-                        {/* Save / Push buttons for Global Effects */}
-                        <div className="mt-4 pt-3 border-t border-border/30 flex justify-end gap-3">
-                          {isLocalEnvironment && (
-                            <button
-                              disabled={isLoading}
-                              onClick={() => saveContent('settings', previewData.settings || {})}
-                              className="px-4 py-2.5 bg-muted text-foreground border border-border/60 rounded-xl font-semibold text-sm flex items-center gap-2 hover:bg-muted/80 disabled:opacity-50 transition-colors"
-                            >
-                              {isLoading ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-                              Save Local
-                            </button>
-                          )}
-                          <button
-                            disabled={isLoading}
-                            onClick={async () => {
-                              const prevForce = forceLocalMode;
-                              setForceLocalMode(false);
-                              await saveContent('settings', previewData.settings || {});
-                              setForceLocalMode(prevForce);
-                            }}
-                            className="px-4 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold text-sm flex items-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-lg"
-                          >
-                            {isLoading ? <RefreshCw size={14} className="animate-spin" /> : <Github size={14} />}
-                            Push to GitHub
                           </button>
                         </div>
                       </div>
@@ -1451,21 +1638,21 @@ export const UnifiedAdminDashboard = () => {
                   </div>
 
                   {/* ── Chatbot Settings ── */}
-                  <div className="border border-border/40 bg-card rounded-2xl overflow-hidden">
+                  <div className="border border-border bg-card rounded-xl overflow-hidden">
                     <button
+                      type="button"
                       onClick={() => toggleGroup('settings_chatbot')}
-                      className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+                      aria-expanded={openGroups.settings_chatbot}
+                      className="w-full flex items-center justify-between p-4 hover:bg-secondary/40 transition-colors text-left"
                     >
-                      <h3 className="text-sm font-bold flex items-center gap-2">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground">
-                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                        </svg>
+                      <h3 className="text-sm font-bold flex items-center gap-2.5">
+                        <Bot size={15} className="text-muted-foreground shrink-0" aria-hidden="true" />
                         Chatbot Settings
                       </h3>
-                      <ChevronDown size={15} className={`text-muted-foreground transition-transform duration-200 ${openGroups.settings_chatbot ? 'rotate-180' : ''}`} />
+                      <ChevronDown size={15} className={`text-muted-foreground shrink-0 transition-transform duration-200 ${openGroups.settings_chatbot ? 'rotate-180' : ''}`} />
                     </button>
                     {openGroups.settings_chatbot && (
-                      <div className="px-4 pb-4 border-t border-border/40 pt-4 space-y-4 animate-in fade-in duration-200">
+                      <div className="px-4 pb-4 border-t border-border pt-4 space-y-4 animate-in fade-in duration-200">
                         {/* Work Mode Toggle */}
                         <div className="space-y-2">
                           <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Chatbot Work Mode</label>
@@ -1473,6 +1660,7 @@ export const UnifiedAdminDashboard = () => {
                             {(['offline', 'online', 'auto'] as const).map((mode) => (
                               <button
                                 key={mode}
+                                type="button"
                                 onClick={() => {
                                   const updated = { ...previewData.settings, chatbotWorkMode: mode };
                                   updateLiveSection('settings', updated);
@@ -1499,7 +1687,7 @@ export const UnifiedAdminDashboard = () => {
                         <div className="space-y-2">
                           <div className="flex justify-between items-center">
                             <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Max Completion Tokens</label>
-                            <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+                            <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md tabular-nums">
                               {previewData.settings?.chatbotMaxTokens || 800} tokens
                             </span>
                           </div>
@@ -1536,7 +1724,7 @@ export const UnifiedAdminDashboard = () => {
                                 updateLiveSection('settings', updated);
                                 updatePreviewSection('settings', updated);
                               }}
-                              placeholder={import.meta.env.VITE_OPENAI_MODEL ? `Default: ${import.meta.env.VITE_OPENAI_MODEL}` : "e.g., gpt-4.1-nano"}
+                              placeholder="e.g., gpt-4.1-nano"
                               className="w-full bg-muted/20 border border-border/50 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-primary/50 text-foreground placeholder:text-muted-foreground/50 transition-colors"
                             />
                           </div>
@@ -1551,260 +1739,230 @@ export const UnifiedAdminDashboard = () => {
                                 updateLiveSection('settings', updated);
                                 updatePreviewSection('settings', updated);
                               }}
-                              placeholder={import.meta.env.VITE_OPENAI_BASE_URL ? `Default: ${import.meta.env.VITE_OPENAI_BASE_URL}` : "e.g., https://api.openai.com/v1"}
+                              placeholder="e.g., https://api.openai.com/v1"
                               className="w-full bg-muted/20 border border-border/50 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-primary/50 text-foreground placeholder:text-muted-foreground/50 transition-colors"
                             />
                           </div>
                         </div>
 
-                        <div className="p-3.5 bg-primary/5 border border-primary/20 rounded-xl flex items-start gap-2.5">
+                        <div className="p-3.5 bg-secondary/40 border border-border rounded-lg flex items-start gap-2.5">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                           <p className="text-[11px] text-muted-foreground leading-normal">
-                            <strong className="text-foreground">Security Note:</strong> For safety, API keys are never stored in your repository config (<code className="bg-muted px-1 rounded">portfolio.yaml</code>). Configure your API key as <code className="bg-muted px-1 rounded">VITE_OPENAI_API_KEY</code> in your local <code className="bg-muted px-1 rounded">.env</code> file or within your Vercel project environment secrets.
+                            <strong className="text-foreground">Server-Side RAG (/api/chat):</strong> Portfolio, project, blog, and resume updates sync automatically. Configure <code className="bg-muted px-1 rounded">OPENAI_API_KEY</code> (with optional <code className="bg-muted px-1 rounded">OPENAI_MODEL</code> &amp; <code className="bg-muted px-1 rounded">OPENAI_BASE_URL</code>) in <code className="bg-muted px-1 rounded">.env</code> / Vercel Environment Variables so keys remain server-only.
                           </p>
-                        </div>
-
-                        {/* Save / Push buttons for Chatbot Settings */}
-                        <div className="mt-4 pt-3 border-t border-border/30 flex justify-end gap-3">
-                          {isLocalEnvironment && (
-                            <button
-                              disabled={isLoading}
-                              onClick={() => saveContent('settings', previewData.settings || {})}
-                              className="px-4 py-2.5 bg-muted text-foreground border border-border/60 rounded-xl font-semibold text-sm flex items-center gap-2 hover:bg-muted/80 disabled:opacity-50 transition-colors"
-                            >
-                              {isLoading ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-                              Save Local
-                            </button>
-                          )}
-                          <button
-                            disabled={isLoading}
-                            onClick={async () => {
-                              const prevForce = forceLocalMode;
-                              setForceLocalMode(false);
-                              await saveContent('settings', previewData.settings || {});
-                              setForceLocalMode(prevForce);
-                            }}
-                            className="px-4 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold text-sm flex items-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-lg"
-                          >
-                            {isLoading ? <RefreshCw size={14} className="animate-spin" /> : <Github size={14} />}
-                            Push to GitHub
-                          </button>
                         </div>
                       </div>
                     )}
                   </div>
 
                   {/* ── Intro & Transitions ── */}
-                  <div className="border border-border/40 bg-card rounded-2xl overflow-hidden">
+                  <div className="border border-border bg-card rounded-xl overflow-hidden">
                     <IntroSettingsPanel
                       settings={previewData.settings || {}}
                       onUpdate={(updated) => updatePreviewSection('settings', updated)}
-                    >
-                      <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-border/30">
-                        {isLocalEnvironment && (
-                          <button
-                            disabled={isLoading}
-                            onClick={() => saveContent('settings', previewData.settings || {})}
-                            className="px-4 py-2.5 bg-muted text-foreground border border-border/60 rounded-xl font-semibold text-sm flex items-center gap-2 hover:bg-muted/80 disabled:opacity-50 transition-colors"
-                          >
-                            {isLoading ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-                            Save Local
-                          </button>
-                        )}
-                        <button
-                          disabled={isLoading}
-                          onClick={async () => {
-                            const prevForce = forceLocalMode;
-                            setForceLocalMode(false);
-                            await saveContent('settings', previewData.settings || {});
-                            setForceLocalMode(prevForce);
-                          }}
-                          className="px-4 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold text-sm flex items-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-lg"
-                        >
-                          {isLoading ? <RefreshCw size={14} className="animate-spin" /> : <Github size={14} />}
-                          Push to GitHub
-                        </button>
-                      </div>
-                    </IntroSettingsPanel>
+                    />
                   </div>
 
-                  {/* ── Global Aesthetic Settings ── */}
-                  <div className="border border-border/40 bg-card rounded-2xl overflow-hidden">
+                  {/* ── Design Studio ── */}
+                  <div className="border border-border bg-card rounded-xl overflow-hidden">
+                    <DesignStudioPanel
+                      settings={previewData.settings || {}}
+                      onUpdate={(updated) => updatePreviewSection('settings', updated)}
+                      onResetDesignDefaults={handleResetEditorialDefaults}
+                    />
+                  </div>
+
+                  {/* ── Appearance & Typography ── */}
+                  <div className="border border-border bg-card rounded-xl overflow-hidden">
                     <button
+                      type="button"
                       onClick={() => toggleGroup('settings_aesthetics')}
-                      className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+                      aria-expanded={openGroups.settings_aesthetics}
+                      className="w-full flex items-center justify-between p-4 hover:bg-secondary/40 transition-colors text-left"
                     >
-                      <h3 className="text-sm font-bold flex items-center gap-2"><Layout size={15} className="text-muted-foreground" /> Global Aesthetic Settings</h3>
-                      <ChevronDown size={15} className={`text-muted-foreground transition-transform duration-200 ${openGroups.settings_aesthetics ? 'rotate-180' : ''}`} />
+                      <h3 className="text-sm font-bold flex items-center gap-2.5">
+                        <Type size={15} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                        Appearance &amp; Typography
+                      </h3>
+                      <ChevronDown size={15} className={`text-muted-foreground shrink-0 transition-transform duration-200 ${openGroups.settings_aesthetics ? 'rotate-180' : ''}`} />
                     </button>
                     {openGroups.settings_aesthetics && (
-                      <div className="px-4 pb-4 border-t border-border/40 pt-4 animate-in fade-in duration-200">
-                        {errorMsg && <div className="mb-4 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg p-3 text-sm">{errorMsg}</div>}
-                        <DynamicForm
-                          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                          schema={(SECTION_SCHEMAS['settings'] as any).omit({
-                            introEnabled: true, introStyle: true, introPrimaryText: true,
-                            introSubtitle: true, introTagline: true, introColors: true,
-                            introDuration: true, customCursorEnabled: true, edgeLightsEnabled: true,
-                            smoothScrollEnabled: true, chatbotWorkMode: true, chatbotMaxTokens: true,
-                            chatbotModel: true, chatbotBaseUrl: true
-                          })}
-                          data={previewData.settings || {}}
-                          onChange={(newSettings) => updatePreviewSection('settings', newSettings)}
-                        />
-                        <div className="mt-6 flex justify-end gap-3">
-                          {isLocalEnvironment && (
-                            <button
-                              disabled={isLoading}
-                              onClick={() => saveContent('settings', previewData.settings || {})}
-                              className="px-4 py-2.5 bg-muted text-foreground border border-border/60 rounded-xl font-semibold text-sm flex items-center gap-2 hover:bg-muted/80 disabled:opacity-50 transition-colors"
-                            >
-                              {isLoading ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-                              Save Local
-                            </button>
-                          )}
+                      <div className="px-4 pb-4 border-t border-border pt-4 space-y-5">
+                        {errorMsg && <div className="bg-destructive/10 text-destructive border border-destructive/20 rounded-lg p-3 text-sm">{errorMsg}</div>}
+
+                        {/* Accent Color Presets + Custom Picker */}
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                              Primary Accent Color
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-mono text-foreground">
+                                {previewData.settings?.themePrimaryColor || activePresetDefaults.accentColor}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {([
+                              {
+                                label: `${activePresetDefaults.accentLabel} (Default)`,
+                                hex: activePresetDefaults.accentColor,
+                              },
+                              { label: 'Emerald', hex: '#10b981' },
+                              { label: 'Cobalt', hex: '#2563eb' },
+                              { label: 'Amber', hex: '#d97706' },
+                              { label: 'Crimson', hex: '#e11d48' },
+                              { label: 'Teal', hex: '#0d9488' },
+                            ].filter(
+                              (item, index, arr) =>
+                                arr.findIndex(
+                                  (candidate) =>
+                                    candidate.hex.toLowerCase() === item.hex.toLowerCase()
+                                ) === index
+                            )).map((preset) => {
+                              const currentHex = (
+                                previewData.settings?.themePrimaryColor ||
+                                activePresetDefaults.accentColor
+                              ).toLowerCase();
+                              const isSelected = currentHex === preset.hex.toLowerCase();
+                              return (
+                                <button
+                                  key={preset.hex}
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = {
+                                      ...previewData.settings,
+                                      themePrimaryColor: preset.hex,
+                                      themeAccentColor: preset.hex,
+                                    };
+                                    updatePreviewSection('settings', updated);
+                                  }}
+                                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                                    isSelected
+                                      ? 'border-primary bg-primary/10 text-foreground'
+                                      : 'border-border bg-background text-muted-foreground hover:text-foreground hover:border-foreground/30'
+                                  }`}
+                                >
+                                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: preset.hex }} />
+                                  {preset.label}
+                                </button>
+                              );
+                            })}
+                            <label className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-border bg-background text-xs font-mono text-muted-foreground cursor-pointer hover:border-foreground/30">
+                              <input
+                                type="color"
+                                value={previewData.settings?.themePrimaryColor || activePresetDefaults.accentColor}
+                                onChange={(e) => {
+                                  const updated = {
+                                    ...previewData.settings,
+                                    themePrimaryColor: e.target.value,
+                                    themeAccentColor: e.target.value,
+                                  };
+                                  updatePreviewSection('settings', updated);
+                                }}
+                                className="w-4 h-4 rounded border-0 bg-transparent p-0 cursor-pointer"
+                              />
+                              Custom
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Heading Font Picker */}
+                        <div className="space-y-2">
+                          <label className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground block">
+                            Heading Display Font
+                          </label>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            {([
+                              { name: activePresetDefaults.fontFamily, note: 'Preset Default' },
+                              { name: 'Plus Jakarta Sans', note: 'Craft Sans' },
+                              { name: 'Instrument Serif', note: 'Editorial Serif' },
+                              { name: 'Inter', note: 'Neutral Swiss' },
+                              { name: 'Space Grotesk', note: 'Technical Geometric' },
+                              { name: 'Cormorant Garamond', note: 'Classic Press' },
+                            ].filter(
+                              (font, index, arr) =>
+                                arr.findIndex((c) => c.name === font.name) === index
+                            )).map((font) => {
+                              const activeFont =
+                                previewData.settings?.themeFontFamily ||
+                                activePresetDefaults.fontFamily;
+                              const isSelected = activeFont === font.name;
+                              return (
+                                <button
+                                  key={font.name}
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = { ...previewData.settings, themeFontFamily: font.name };
+                                    updatePreviewSection('settings', updated);
+                                  }}
+                                  className={`p-2.5 rounded-md border text-left transition-colors ${
+                                    isSelected
+                                      ? 'border-primary bg-primary/10 text-foreground'
+                                      : 'border-border bg-background text-muted-foreground hover:text-foreground hover:border-foreground/30'
+                                  }`}
+                                >
+                                  <div className="text-xs font-semibold truncate">{font.name}</div>
+                                  <div className="text-[10px] text-muted-foreground mt-0.5">{font.note}</div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-border flex items-center justify-between gap-3">
+                          <span className="text-[11px] text-muted-foreground">
+                            Applies cleanly on top of the active theme preset.
+                          </span>
                           <button
-                            disabled={isLoading}
-                            onClick={async () => {
-                              const prevForce = forceLocalMode;
-                              setForceLocalMode(false);
-                              await saveContent('settings', previewData.settings || {});
-                              setForceLocalMode(prevForce);
-                            }}
-                            className="px-4 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold text-sm flex items-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-lg"
+                            type="button"
+                            onClick={handleResetAppearanceToPresetDefault}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-secondary/60 hover:bg-secondary text-xs font-medium text-foreground transition-colors shrink-0"
                           >
-                            {isLoading ? <RefreshCw size={14} className="animate-spin" /> : <Github size={14} />}
-                            Commit to GitHub
+                            <RotateCcw size={12} aria-hidden="true" />
+                            Reset to Default
                           </button>
                         </div>
                       </div>
                     )}
                   </div>
 
+                  </div>
+
+                  {/* Unified Sticky Settings Save Bar */}
+                  <div className="px-4 sm:px-5 py-3 border-t border-border bg-card/90 backdrop-blur shrink-0 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-muted-foreground">
+                        <span
+                          className={`size-2 rounded-full ${hasSettingsChanges ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`}
+                          aria-hidden="true"
+                        />
+                        {hasSettingsChanges ? 'Unsaved settings' : 'Settings synced'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleResetEditorialDefaults}
+                        className="text-xs font-mono text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+                      >
+                        Reset defaults
+                      </button>
+                    </div>
+                    {renderSettingsSaveActions()}
+                  </div>
                 </div>
 
-                {/* Right Side: Interactive Aesthetic + Intro Preview Simulator */}
-                <div className="hidden lg:flex w-[320px] shrink-0 border-l border-border/40 bg-muted/10 p-6 flex-col overflow-y-auto space-y-6">
+                {/* Right Side: Live Preview Simulator */}
+                <div className="hidden lg:flex w-[320px] shrink-0 border-l border-border bg-secondary/20 p-4 pb-6 flex-col overflow-y-auto space-y-3.5">
                   <div>
-                    <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1">Live Preview</h4>
-                    <p className="text-[10px] text-muted-foreground/60">Intro transition &amp; aesthetic changes reflected instantly.</p>
+                    <h4 className="text-xs font-mono uppercase tracking-wider text-muted-foreground mb-0.5">Live Preview</h4>
+                    <p className="text-[11px] text-muted-foreground">Editorial curtain, accent color, and typography reflected in real time.</p>
                   </div>
 
                   {/* Intro Preview Card */}
-                  <IntroPreviewCard settings={previewData.settings || {}} />
+                  <IntroPreviewCard settings={previewData.settings || {}} isDark={isDark} />
 
-                  {/* Neon Rope Light Preview */}
-                  <div 
-                    key={`preview-card-${previewRopeLightSettings.sharpSpeed}-${previewRopeLightSettings.speed}-${previewRopeLightSettings.glow}-${previewRopeLightSettings.thickness}-${previewRopeLightSettings.colors.join(',')}`}
-                    className="bg-background/40 border border-border/40 rounded-2xl p-4 flex flex-col items-center justify-center space-y-2 relative overflow-hidden h-36"
-                  >
-                    <span className="absolute top-2 left-3 text-[9px] font-bold text-muted-foreground/50 uppercase tracking-widest">Neon Rope Light</span>
-                    <style dangerouslySetInnerHTML={{
-                      __html: `
-                      @keyframes ropeFlow {
-                        0% { stroke-dashoffset: 200; }
-                        100% { stroke-dashoffset: 0; }
-                      }
-                      @keyframes pulseGlow {
-                        0%, 100% { filter: brightness(0.95) saturate(1); }
-                        50% { filter: brightness(1.2) saturate(1.3); }
-                      }
-                    `}} />
-                    <svg className="w-full h-16" overflow="visible">
-                      <defs>
-                        <linearGradient id="ropeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                          {(previewRopeLightSettings.colors).map((color: string, idx: number, arr: string[]) => (
-                            <stop key={idx} offset={`${(idx / (arr.length - 1)) * 100}%`} stopColor={color} />
-                          ))}
-                        </linearGradient>
-                        <filter id="ropeGlow" x="-50%" y="-50%" width="200%" height="200%">
-                          <feGaussianBlur stdDeviation={previewRopeLightSettings.glow} result="coloredBlur" />
-                          <feMerge>
-                            <feMergeNode in="coloredBlur" />
-                            <feMergeNode in="SourceGraphic" />
-                          </feMerge>
-                        </filter>
-                      </defs>
-                      <path
-                        d="M 10,32 C 70,5 130,59 190,32 C 230,12 270,32 290,20"
-                        fill="none"
-                        stroke="url(#ropeGrad)"
-                        strokeWidth={previewRopeLightSettings.thickness}
-                        filter="url(#ropeGlow)"
-                        style={{
-                          strokeDasharray: '30 10',
-                          animation: `ropeFlow ${20 / previewRopeLightSettings.sharpSpeed}s linear infinite`
-                        }}
-                      />
-                    </svg>
-                    <span className="text-[9px] text-muted-foreground/60">
-                      Fog Spd: {previewRopeLightSettings.speed} • Sharp Spd: {previewRopeLightSettings.sharpSpeed} • Width: {previewRopeLightSettings.thickness}px
-                    </span>
-                  </div>
-
-                  {/* Dynamic Font and Text Glow Preview */}
-                  <div className="bg-background/40 border border-border/40 rounded-2xl p-4 flex flex-col space-y-2 relative overflow-hidden">
-                    <span className="absolute top-2 left-3 text-[9px] font-bold text-muted-foreground/50 uppercase tracking-widest">Neon Heading</span>
-                    <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=${(previewData.settings?.themeFontFamily || 'Inter').replace(/\s+/g, '+')}:wght@400;700;800&display=swap`} />
-                    <div className="py-6 flex items-center justify-center min-h-[80px]">
-                      <div
-                        style={{
-                          fontFamily: `"${previewData.settings?.themeFontFamily || 'Inter'}", sans-serif`,
-                          color: previewData.settings?.themePrimaryColor || '#60a5fa',
-                          opacity: previewData.settings?.textBaseOpacity ?? 0.15,
-                          textShadow: `0 0 ${(previewData.settings?.textGlowIntensity ?? 1.3) * 2}px ${previewData.settings?.themePrimaryColor || '#60a5fa'}, 0 0 ${(previewData.settings?.textGlowIntensity ?? 1.3) * 6}px ${previewData.settings?.themePrimaryColor || '#60a5fa'}`,
-                          animation: `pulseGlow ${previewData.settings?.textAnimationSpeed || '4s'} ease-in-out infinite`
-                        }}
-                        className="text-base font-extrabold tracking-widest text-center uppercase transition-all duration-300"
-                      >
-                        SHIVANSH VYAS
-                      </div>
-                    </div>
-                    <div className="text-[9px] text-muted-foreground/60 text-center border-t border-border/10 pt-2 font-mono">
-                      Font: {previewData.settings?.themeFontFamily || 'Inter'}
-                    </div>
-                  </div>
-
-                  {/* Color Palette Layout Mock Preview */}
-                  <div className="bg-background/40 border border-border/40 rounded-2xl p-4 flex flex-col space-y-3 relative overflow-hidden">
-                    <span className="absolute top-2 left-3 text-[9px] font-bold text-muted-foreground/50 uppercase tracking-widest">Theme Palette</span>
-                    <div className="pt-4 space-y-2.5">
-                      <div
-                        style={{ backgroundColor: previewData.settings?.themeBackgroundColor || '#0f172a' }}
-                        className="rounded-xl p-3 border border-border/40 space-y-3 transition-colors duration-300 shadow-inner"
-                      >
-                        <div className="flex items-center justify-between border-b border-border/10 pb-1.5">
-                          <span
-                            style={{
-                              color: previewData.settings?.themePrimaryColor || '#60a5fa',
-                              fontFamily: `"${previewData.settings?.themeFontFamily || 'Inter'}", sans-serif`
-                            }}
-                            className="text-[10px] font-bold uppercase tracking-wider transition-colors duration-300"
-                          >
-                            Portfolio Header
-                          </span>
-                          <div
-                            style={{ backgroundColor: previewData.settings?.themeAccentColor || '#3b82f6' }}
-                            className="w-2 h-2 rounded-full transition-colors duration-300"
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <div className="h-1.5 w-5/6 rounded" style={{ backgroundColor: previewData.settings?.themePrimaryColor || '#60a5fa', opacity: 0.3 }} />
-                          <div className="h-1.5 w-2/3 rounded" style={{ backgroundColor: previewData.settings?.themePrimaryColor || '#60a5fa', opacity: 0.15 }} />
-                        </div>
-                        <button
-                          style={{
-                            backgroundColor: previewData.settings?.themeAccentColor || '#3b82f6',
-                            color: '#fff',
-                            fontFamily: `"${previewData.settings?.themeFontFamily || 'Inter'}", sans-serif`
-                          }}
-                          className="w-full py-1 rounded text-[9px] font-bold uppercase tracking-wider shadow-sm transition-all duration-300"
-                        >
-                          Accent Button
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  {/* Site Appearance Preview */}
+                  <SiteAppearancePreviewCard settings={previewData.settings || {}} isDark={isDark} />
                 </div>
               </div>
             )}

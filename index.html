@@ -14,7 +14,8 @@
 <meta name="keywords" content="AI Engineer, Data Scientist, Machine Learning, Deep Learning, NLP, Portfolio, Shivansh Vyas" />
 
 <!-- Favicon -->
-<link rel="icon" type="image/x-icon" href="/favicon.ico" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="alternate icon" type="image/x-icon" href="/favicon.ico" />
 
 <!-- Open Graph (Facebook, LinkedIn) -->
 <meta property="og:title" content="Shivansh Vyas | AI Engineer & Data Scientist" />
@@ -31,20 +32,10 @@
     <script>
       (function() {
         try {
-          var t = localStorage.getItem('vite-ui-theme');
-          if (t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark');
-          } else if (t === 'light' || (t === 'system' && !window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.remove('dark');
-            document.documentElement.classList.add('light');
-          } else {
-            // Default "dark" as fallback
-             if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-               document.documentElement.classList.add('dark');
-             } else {
-               document.documentElement.classList.remove('dark');
-             }
-          }
+          var t = localStorage.getItem('vite-ui-theme') || 'dark';
+          var isDark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.remove('light', 'dark');
+          document.documentElement.classList.add(isDark ? 'dark' : 'light');
         } catch (e) {}
       })();
     </script>

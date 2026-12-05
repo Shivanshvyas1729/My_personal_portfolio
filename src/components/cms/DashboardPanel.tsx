@@ -6,7 +6,7 @@ interface DashboardPanelProps {
   children: React.ReactNode;
   isMinimized: boolean;
   setIsMinimized: React.Dispatch<React.SetStateAction<boolean>>;
-  activeTab: 'portfolio' | 'projects' | 'blog' | 'knowledge' | 'settings' | 'history' | 'logs';
+  activeTab: 'portfolio' | 'projects' | 'blog' | 'knowledge' | 'resumes' | 'settings' | 'history' | 'logs';
   canUndo: boolean;
   canRedo: boolean;
   undo: () => void;
@@ -320,7 +320,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
         bottom: 0, 
         zIndex: 90, 
         width: '100vw', 
-        height: '100vh',
+        height: '100dvh',
         backfaceVisibility: 'hidden' as const
       } 
     : { 
@@ -377,16 +377,20 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                {/* Undo / Redo Buttons */}
                <div className="flex items-center gap-1 bg-muted/30 p-0.5 rounded-lg border border-border/10 shrink-0">
                  <button
+                   type="button"
                    onClick={undo}
                    disabled={!canUndo}
+                   aria-label="Undo last change"
                    title="Undo Last Change (Ctrl+Z)"
                    className="p-1 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent rounded text-muted-foreground hover:text-foreground transition-all flex items-center justify-center shrink-0"
                  >
                    <Undo2 size={13} />
                  </button>
                  <button
+                   type="button"
                    onClick={redo}
                    disabled={!canRedo}
+                   aria-label="Redo reverted change"
                    title="Redo Reverted Change (Ctrl+Y)"
                    className="p-1 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent rounded text-muted-foreground hover:text-foreground transition-all flex items-center justify-center shrink-0"
                  >
@@ -402,18 +406,25 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                  Safe Mode
                </button>
                <button
+                 type="button"
                  onClick={() => setTheme(isDark ? "light" : "dark")}
+                 aria-label={`Switch to ${isDark ? "Light" : "Dark"} Mode`}
                  className="flex items-center justify-center p-1.5 sm:ml-1 rounded text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
                  title={`Switch to ${isDark ? "Light" : "Dark"} Mode`}
                >
                  {isDark ? <Sun size={14} className="text-yellow-500" /> : <Moon size={14} className="text-slate-700" />}
                </button>
-               <label className="flex items-center gap-1.5 cursor-pointer text-[10px] uppercase font-bold text-muted-foreground ml-2">
+               <label className="flex items-center gap-1.5 cursor-pointer text-[10px] uppercase font-bold text-muted-foreground ml-2 whitespace-nowrap">
                  Preview
                  <input type="checkbox" checked={previewMode} onChange={e => setPreviewMode(e.target.checked)} className="accent-primary" />
                </label>
                <div className="hidden sm:block w-px h-4 bg-border mx-1" />
-               <button onClick={() => setIsMaximized(!isMaximized)} className="hidden md:block p-1 hover:bg-muted rounded text-muted-foreground transition-colors">
+               <button
+                 type="button"
+                 onClick={() => setIsMaximized(!isMaximized)}
+                 aria-label={isMaximized ? "Restore panel size" : "Maximize panel"}
+                 className="hidden md:block p-1 hover:bg-muted rounded text-muted-foreground transition-colors"
+               >
                  {isMaximized ? <Minimize2 size={14}/> : <Maximize2 size={14} />}
                </button>
              </>

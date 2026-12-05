@@ -19,40 +19,40 @@ const localApiProxy = () => ({
 
           const cleanUrl = url.split('?')[0].replace(/\/$/, ''); // Remove trailing slash
           const modulePath = `.${cleanUrl}.ts`;
-          
+
           const module = await server.ssrLoadModule(modulePath);
-          
+
           // Parse query parameters to mimic Vercel serverless request shape
           const parsedUrl = new URL(url, 'http://localhost');
           req.query = Object.fromEntries(parsedUrl.searchParams.entries());
-          
+
           let body = '';
           req.on('data', (chunk: any) => { body += chunk.toString(); });
           req.on('end', async () => {
-             try {
-                if (body) {
-                  try { req.body = JSON.parse(body); } catch (e) { req.body = body; }
-                } else {
-                  req.body = {};
-                }
+            try {
+              if (body) {
+                try { req.body = JSON.parse(body); } catch (e) { req.body = body; }
+              } else {
+                req.body = {};
+              }
 
-                res.status = (code: number) => { res.statusCode = code; return res; };
-                res.json = (data: any) => {
-                  res.setHeader('Content-Type', 'application/json');
-                  res.end(JSON.stringify(data));
-                };
-
-                await module.default(req, res);
-             } catch (error: any) {
-                console.error(`[Local API Proxy] Error in ${modulePath}:`, error);
+              res.status = (code: number) => { res.statusCode = code; return res; };
+              res.json = (data: any) => {
                 res.setHeader('Content-Type', 'application/json');
-                res.statusCode = 500;
-                res.end(JSON.stringify({ 
-                  success: false, 
-                  error: "Internal Server Error in Local API Proxy",
-                  message: error.message 
-                }));
-             }
+                res.end(JSON.stringify(data));
+              };
+
+              await module.default(req, res);
+            } catch (error: any) {
+              console.error(`[Local API Proxy] Error in ${modulePath}:`, error);
+              res.setHeader('Content-Type', 'application/json');
+              res.statusCode = 500;
+              res.end(JSON.stringify({
+                success: false,
+                error: "Internal Server Error in Local API Proxy",
+                message: error.message
+              }));
+            }
           });
         } catch (e) {
           console.error('[Local API Proxy] Route not found or load error:', e);
@@ -81,8 +81,6 @@ export default defineConfig(({ mode }) => {
     define: {
       'import.meta.env.VITE_GITHUB_OWNER': JSON.stringify(owner),
       'import.meta.env.VITE_GITHUB_REPO': JSON.stringify(repo),
-      'import.meta.env.VITE_ADMIN_PASSWORD': JSON.stringify(process.env.VITE_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'ShivaAnt'),
-      'import.meta.env.ADMIN_PASSWORD': JSON.stringify(process.env.ADMIN_PASSWORD || process.env.VITE_ADMIN_PASSWORD || 'ShivaAnt'),
     },
     server: {
       host: true,
@@ -101,7 +99,7 @@ export default defineConfig(({ mode }) => {
       }
     },
     plugins: [
-      react(), 
+      react(),
       mode === "development" && componentTagger(),
       mode === "development" && localApiProxy(),
     ].filter(Boolean) as any,
@@ -135,10 +133,10 @@ export default defineConfig(({ mode }) => {
             }
             // CMS / Admin dashboard (only loaded when admin is open)
             if (
-              id.includes('UnifiedAdminDashboard') || 
-              id.includes('ProjectsAdmin') || 
-              id.includes('DynamicForm') || 
-              id.includes('AdminPanel') || 
+              id.includes('UnifiedAdminDashboard') ||
+              id.includes('ProjectsAdmin') ||
+              id.includes('DynamicForm') ||
+              id.includes('AdminPanel') ||
               id.includes('CMSContext') ||
               id.includes('src/components/cms/') ||
               id.includes('react-easy-crop')
@@ -154,4 +152,4 @@ export default defineConfig(({ mode }) => {
       }
     }
   };
-});
+});

@@ -10,7 +10,8 @@ import { Octokit } from "@octokit/rest";
 import yaml from "js-yaml";
 import fs from "fs";
 import path from "path";
-import { getAdminPassword, getOwner, getRepo, getBranch, getGithubToken, getIsLocalMode } from "./config.js";
+import { getOwner, getRepo, getBranch, getGithubToken, getIsLocalMode } from "./config.js";
+import { verifyAdminRequest } from "./security.js";
 
 export const FILE_PATH = "src/data/blog.yaml";
 export const RATE_LIMIT_SECONDS = 30;
@@ -90,21 +91,32 @@ async function commitYaml(
 }
 
 // ─── 1. Auth check ────────────────────────────────────────────────────────────
-export function checkAuth(password: string | undefined): ApiResult | null {
-  const adminPassword = getAdminPassword();
-  if (!password || !adminPassword || password !== adminPassword) {
-    return { status: 401, body: { error: "Invalid Password" } };
+export function checkAuth(
+  passwordOrReq: string | { password?: string; token?: string; headers?: Record<string, any> } | undefined
+): ApiResult | null {
+  const authInput =
+    typeof passwordOrReq === "string"
+      ? { password: passwordOrReq }
+      : passwordOrReq || {};
+
+  const { ok } = verifyAdminRequest(authInput.headers, {
+    password: authInput.password,
+    token: authInput.token,
+  });
+
+  if (!ok) {
+    return { status: 401, body: { error: "Unauthorized: Invalid credentials or session token" } };
   }
   return null; // pass
 }
 
 // ─── 2. Save blog post ────────────────────────────────────────────────────────
 export async function coreSaveBlog(
-  password: string | undefined,
+  passwordOrAuth: string | { password?: string; token?: string; headers?: Record<string, any> } | undefined,
   blogData: any,
 ): Promise<ApiResult> {
   // Auth
-  const authErr = checkAuth(password);
+  const authErr = checkAuth(passwordOrAuth);
   if (authErr) return authErr;
 
   // Ping-only check (AdminAuth verifies password without blog data)
@@ -224,12 +236,12 @@ export async function coreSaveBlog(
 
 // ─── 3. Delete blog post ──────────────────────────────────────────────────────
 export async function coreDeleteBlog(
-  password: string | undefined,
+  passwordOrAuth: string | { password?: string; token?: string; headers?: Record<string, any> } | undefined,
   postId:   number | undefined,
   postSlug: string | undefined,
 ): Promise<ApiResult> {
   // Auth
-  const authErr = checkAuth(password);
+  const authErr = checkAuth(passwordOrAuth);
   if (authErr) return authErr;
 
   if (postId === undefined && !postSlug) {

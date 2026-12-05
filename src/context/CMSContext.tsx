@@ -88,21 +88,10 @@ const sanitizeProjects = (projects: any[]): any[] => {
 
 const sanitizePortfolioData = (data: any): any => {
   if (!data) return data;
-  const sanitized = {
+  return {
     ...data,
     projects: sanitizeProjects(data.projects)
   };
-  if (sanitized.settings) {
-    const rawUrl = sanitized.settings.chatbotBaseUrl;
-    if ((!rawUrl || rawUrl === "https://api.openai.com/v1") && import.meta.env.VITE_OPENAI_BASE_URL) {
-      sanitized.settings.chatbotBaseUrl = import.meta.env.VITE_OPENAI_BASE_URL;
-    }
-    const rawModel = sanitized.settings.chatbotModel;
-    if ((!rawModel || rawModel === "gpt-4o-mini") && import.meta.env.VITE_OPENAI_MODEL) {
-      sanitized.settings.chatbotModel = import.meta.env.VITE_OPENAI_MODEL;
-    }
-  }
-  return sanitized;
 };
 
 
@@ -149,7 +138,7 @@ export const CMSProvider = ({ children }: { children: ReactNode }) => {
   const [liveData, setLiveData] = useState<PortfolioData>(() => {
     if (typeof window !== "undefined") {
       try {
-        const cached = localStorage.getItem("cms-cached-portfolio-data");
+        const cached = localStorage.getItem("cms-cached-portfolio-data-v2");
         if (cached) {
           return sanitizePortfolioData(JSON.parse(cached));
         }
@@ -163,7 +152,7 @@ export const CMSProvider = ({ children }: { children: ReactNode }) => {
   const [previewData, setPreviewData] = useState<PortfolioData>(() => {
     if (typeof window !== "undefined") {
       try {
-        const cached = localStorage.getItem("cms-cached-portfolio-data");
+        const cached = localStorage.getItem("cms-cached-portfolio-data-v2");
         if (cached) {
           return sanitizePortfolioData(JSON.parse(cached));
         }
@@ -199,14 +188,6 @@ export const CMSProvider = ({ children }: { children: ReactNode }) => {
         
         if (savedPreview) {
           const parsed = JSON.parse(savedPreview);
-          if (parsed.settings) {
-            if (parsed.settings.chatbotBaseUrl === "https://api.openai.com/v1" && import.meta.env.VITE_OPENAI_BASE_URL) {
-              parsed.settings.chatbotBaseUrl = import.meta.env.VITE_OPENAI_BASE_URL;
-            }
-            if (parsed.settings.chatbotModel === "gpt-4o-mini" && import.meta.env.VITE_OPENAI_MODEL) {
-              parsed.settings.chatbotModel = import.meta.env.VITE_OPENAI_MODEL;
-            }
-          }
           setPreviewData(parsed);
           logger.addLog({
             action: "RECOVER_SESSION",
@@ -304,24 +285,34 @@ export const CMSProvider = ({ children }: { children: ReactNode }) => {
       let blogDataResult: any = null;
 
       if (isLocalEnvironment) {
-        // Local mode: Fetch from local backend serverless routes in parallel
+        // Local mode: Fetch from local backend serverless routes if available
         const [portRes, projRes, blogRes] = await Promise.all([
           fetch("/api/cms-load?filePath=src/data/portfolio.yaml"),
           fetch("/api/cms-load?filePath=src/data/projects.yaml"),
           fetch("/api/cms-load?filePath=src/data/blog.yaml")
         ]);
 
-        const [portJson, projJson, blogJson] = await Promise.all([
-          portRes.json(),
-          projRes.json(),
-          blogRes.json()
-        ]);
+        const contentType = portRes.headers?.get?.("content-type");
+        if (
+          portRes.ok &&
+          projRes.ok &&
+          blogRes.ok &&
+          (!contentType || contentType.includes("application/json"))
+        ) {
+          const [portJson, projJson, blogJson] = await Promise.all([
+            portRes.json(),
+            projRes.json(),
+            blogRes.json()
+          ]);
 
-        if (portJson.mode) setCmsMode(portJson.mode);
+          if (portJson.mode) setCmsMode(portJson.mode);
 
-        portDataResult = portJson.success && portJson.data ? portJson.data : null;
-        projDataResult = projJson.success && projJson.data?.projects ? projJson.data.projects : null;
-        blogDataResult = blogJson.success && blogJson.data?.blog ? blogJson.data.blog : null;
+          portDataResult = portJson.success && portJson.data ? portJson.data : null;
+          projDataResult = projJson.success && projJson.data?.projects ? projJson.data.projects : null;
+          blogDataResult = blogJson.success && blogJson.data?.blog ? blogJson.data.blog : null;
+        } else {
+          setCmsMode("local");
+        }
       } else {
         // Production mode: Fetch directly from raw GitHub CDN in parallel
         // Completely bypasses Vercel Serverless execution and GitHub API rate limits
@@ -362,7 +353,7 @@ export const CMSProvider = ({ children }: { children: ReactNode }) => {
       
       // Update local storage cache to prevent asynchronous layout flash on future loads
       try {
-        localStorage.setItem("cms-cached-portfolio-data", JSON.stringify(sanitizedCombinedData));
+        localStorage.setItem("cms-cached-portfolio-data-v2", JSON.stringify(sanitizedCombinedData));
       } catch (err) {
         console.warn("Failed to save portfolio data to local storage cache", err);
       }

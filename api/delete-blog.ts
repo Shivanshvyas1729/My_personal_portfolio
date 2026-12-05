@@ -13,7 +13,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     
     const body   = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
-    const result = await coreDeleteBlog(body.password, body.postId, body.postSlug);
+    const result = await coreDeleteBlog(
+      { password: body.password, token: body.token, headers: req.headers },
+      body.postId,
+      body.postSlug
+    );
 
     if (result.headers) {
       Object.entries(result.headers).forEach(([k, v]) => res.setHeader(k, v as string));

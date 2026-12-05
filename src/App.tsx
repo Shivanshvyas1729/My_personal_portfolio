@@ -3,24 +3,19 @@ import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useState, useEffect, useCallback } from "react";
 import { ThemeProvider, useTheme } from "@/hooks/useTheme";
+import { hexToHslString } from "@/lib/themeSetup";
 import { AuthProvider } from "./hooks/useAuth";
-import { CMSProvider } from "./context/CMSContext";
-import EdgeRopeLight from "./components/portfolio/EdgeRopeLight";
-import GlobalTextEffector from "./components/portfolio/GlobalTextEffector";
-import GlobalScrollReveal from "./components/portfolio/GlobalScrollReveal";
-import CursorGlow from "./components/ui/CursorGlow";
-import InteractiveCursor from "./components/ui/InteractiveCursor";
-
-// Eager — welcome intro, chatbot, and admin auth load instantly
+import { CMSProvider, useCMSData } from "./context/CMSContext";
+import { THEME_PRESET_DEFAULTS, type ThemePreset } from "./data/portfolioData";
 import IntroTransition from "./components/portfolio/IntroTransition";
 import ChatAssistant from "./components/portfolio/ChatAssistant";
 import { AdminAuth } from "./components/blog/AdminAuth";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import Lenis from "lenis";
 
-// Lazy — only load when navigated to (reduces initial bundle ~40%)
+// Lazy — only load route bundles on demand
 const Index = lazy(() => import("./pages/Index.tsx"));
 const AllProjects = lazy(() => import("./pages/AllProjects.tsx"));
 const ProjectDetail = lazy(() => import("./pages/ProjectDetail.tsx"));
@@ -29,50 +24,44 @@ const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 const queryClient = new QueryClient();
 
-// Page loader fallback
+const PRESET_FONT_URLS: Partial<Record<ThemePreset, string>> = {
+  "hand-drawn":
+    "https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Patrick+Hand&display=swap",
+  "print-editorial":
+    "https://fonts.googleapis.com/css2?family=Anton&family=Martian+Mono:wght@400;500;600;700&display=swap",
+  observatory:
+    "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap",
+};
+
 const PageLoader = () => (
   <div className="fixed inset-0 flex items-center justify-center bg-background">
-    <div className="w-8 h-8 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
+    <div className="w-6 h-6 rounded-full border-2 border-border border-t-primary animate-spin" />
   </div>
 );
 
-import { useCMSData } from "./context/CMSContext";
-import { useEffect, useCallback } from "react";
-
-
-
-
-
-// Global wrapper that provides the auth lock button available on every page
 function AppShell() {
   const [isAdmin, setIsAdmin] = useState(false);
-  const [showIntro, setShowIntro] = useState(true);
+  const [showIntro, setShowIntro] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.location.pathname === "/";
+  });
   const settings = useCMSData(d => d.settings);
   const { theme } = useTheme();
   const location = useLocation();
   const isHomePage = location.pathname === "/";
+  const isAdminRoute = location.pathname === "/admin";
 
-  const handleIntroComplete = useCallback(() => setShowIntro(false), []);
+  const rawPreset = settings?.themePreset;
+  const activePreset: ThemePreset =
+    rawPreset === "hand-drawn" ||
+    rawPreset === "print-editorial" ||
+    rawPreset === "observatory"
+      ? rawPreset
+      : "editorial";
 
-  // Cursor preference — default true (premium experience)
-  const cursorEnabled = settings?.customCursorEnabled !== false;
-
-  useEffect(() => {
-    if (cursorEnabled) {
-      document.documentElement.classList.add('has-custom-cursor');
-      document.body.style.cursor = 'none';
-    } else {
-      document.documentElement.classList.remove('has-custom-cursor');
-      document.body.style.cursor = 'default';
-      // Force repaint
-      void document.body.offsetHeight;
-      document.body.style.cursor = '';
-    }
-    return () => {
-      document.documentElement.classList.remove('has-custom-cursor');
-      document.body.style.cursor = '';
-    };
-  }, [cursorEnabled]);
+  const handleIntroComplete = useCallback(() => {
+    setShowIntro(false);
+  }, []);
 
   const smoothScrollEnabled = settings?.smoothScrollEnabled !== false;
 
@@ -80,269 +69,161 @@ function AppShell() {
     if (!smoothScrollEnabled) return;
 
     const lenis = new Lenis({
-      duration: 1.2,
+      duration: 1.0,
       smoothWheel: true,
     });
 
+    let rafId = 0;
     function raf(time: number) {
       lenis.raf(time);
-      requestAnimationFrame(raf);
+      rafId = requestAnimationFrame(raf);
     }
-    requestAnimationFrame(raf);
+    rafId = requestAnimationFrame(raf);
 
     return () => {
+      cancelAnimationFrame(rafId);
       lenis.destroy();
     };
   }, [smoothScrollEnabled]);
 
-  useEffect(() => {
-    if (!settings) return;
+  const presetDefaults = THEME_PRESET_DEFAULTS[activePreset];
 
-    // Helper to parse hex colors to Tailwind-compatible HSL strings
-    const hexToHslString = (hex: string, lightnessModifier = 0): string => {
-      const clean = (hex || '').replace('#', '').trim();
-      let r = 0, g = 0, b = 0;
-      if (clean.length === 3) {
-        r = parseInt(clean[0] + clean[0], 16) / 255;
-        g = parseInt(clean[1] + clean[1], 16) / 255;
-        b = parseInt(clean[2] + clean[2], 16) / 255;
-      } else if (clean.length >= 6) {
-        r = parseInt(clean.substring(0, 2), 16) / 255;
-        g = parseInt(clean.substring(2, 4), 16) / 255;
-        b = parseInt(clean.substring(4, 6), 16) / 255;
-      } else {
-        return "";
-      }
+  // Apply custom Appearance & Typography overrides cleanly on top of any active Theme Preset
+  const themeShellStyle = (() => {
+    const vars: Record<string, string> = {};
+    const rawPrimary = settings?.themePrimaryColor?.trim();
+    const effectivePrimary =
+      rawPrimary && rawPrimary.toLowerCase() !== "#6366f1"
+        ? rawPrimary
+        : presetDefaults.accentColor;
 
-      const max = Math.max(r, g, b);
-      const min = Math.min(r, g, b);
-      let h = 0, s = 0, l = (max + min) / 2;
-
-      if (max !== min) {
-        const d = max - min;
-        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-        switch (max) {
-          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-          case g: h = (b - r) / d + 2; break;
-          case b: h = (r - g) / d + 4; break;
-        }
-        h /= 6;
-      }
-
-      h = Math.round(h * 360);
-      s = Math.round(s * 100);
-      l = Math.round(Math.min(100, Math.max(0, (l * 100) + lightnessModifier)));
-
-      return `${h} ${s}% ${l}%`;
-    };
-
-    const getLuminance = (hex: string): number => {
-      const clean = (hex || '').replace('#', '').trim();
-      let r = 0, g = 0, b = 0;
-      if (clean.length === 3) {
-        r = parseInt(clean[0] + clean[0], 16);
-        g = parseInt(clean[1] + clean[1], 16);
-        b = parseInt(clean[2] + clean[2], 16);
-      } else if (clean.length >= 6) {
-        r = parseInt(clean.substring(0, 2), 16);
-        g = parseInt(clean.substring(2, 4), 16);
-        b = parseInt(clean.substring(4, 6), 16);
-      }
-      const a = [r, g, b].map((v) => {
-        v /= 255;
-        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-      });
-      return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
-    };
-
-    const getTintedHsl = (baseHex: string, targetLightness: number, targetSaturation?: number): string => {
-      const hsl = hexToHslString(baseHex);
-      if (!hsl) return "";
-      const parts = hsl.split(" ");
-      const h = parts[0];
-      const s = targetSaturation !== undefined ? `${targetSaturation}%` : parts[1];
-      const l = `${targetLightness}%`;
-      return `${h} ${s} ${l}`;
-    };
-
-    try {
-      // 1. Inject Font Family styling dynamically
-      if (settings.themeFontFamily) {
-        const fontName = settings.themeFontFamily.trim();
-        const linkId = 'dynamic-theme-font';
-        let linkElement = document.getElementById(linkId) as HTMLLinkElement;
-        if (!linkElement) {
-          linkElement = document.createElement('link');
-          linkElement.id = linkId;
-          linkElement.rel = 'stylesheet';
-          document.head.appendChild(linkElement);
-        }
-        linkElement.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fontName)}:wght@300;400;500;600;700&display=swap`;
-        document.body.style.fontFamily = `"${fontName}", sans-serif`;
-      }
-
-      // 2. Inject Primary & Accent Colors
-      const primaryHex = settings.themePrimaryColor || "#6366f1";
-      const accentHex = settings.themeAccentColor || "#c084fc";
-      const primaryHslRaw = hexToHslString(primaryHex);
-      const accentHslRaw = hexToHslString(accentHex);
-
-      if (primaryHslRaw) {
-        document.documentElement.style.setProperty('--primary', primaryHslRaw);
-        document.documentElement.style.setProperty('--ring', primaryHslRaw);
-        document.documentElement.style.setProperty('--sidebar-primary', primaryHslRaw);
-      }
-      if (accentHslRaw) {
-        document.documentElement.style.setProperty('--accent', accentHslRaw);
-        document.documentElement.style.setProperty('--secondary', accentHslRaw);
-        document.documentElement.style.setProperty('--sidebar-accent', accentHslRaw);
-      }
-
-      // 3. Detect light vs dark modes dynamically
-      const isDarkModeActive =
-        theme === "dark" ||
-        (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-
-      const bgIsLight = !isDarkModeActive;
-
-      let bgHsl = "";
-      if (bgIsLight) {
-        // Light mode
-        if (settings.themeBackgroundColor && getLuminance(settings.themeBackgroundColor) > 0.45) {
-          bgHsl = hexToHslString(settings.themeBackgroundColor);
-        } else {
-          // Soft tint of the primary color for a custom, cohesive feel
-          bgHsl = getTintedHsl(primaryHex, 98.5, 12);
-        }
-      } else {
-        // Dark mode
-        if (settings.themeBackgroundColor && getLuminance(settings.themeBackgroundColor) <= 0.45) {
-          bgHsl = hexToHslString(settings.themeBackgroundColor);
-        } else {
-          // Gorgeous deep tint of primary color for custom midnight feel
-          bgHsl = getTintedHsl(primaryHex, 5.0, 18);
+    if (
+      activePreset === "editorial" ||
+      effectivePrimary.toLowerCase() !== presetDefaults.accentColor.toLowerCase()
+    ) {
+      const hsl = hexToHslString(effectivePrimary);
+      if (hsl) {
+        vars["--primary"] = hsl;
+        vars["--ring"] = hsl;
+        vars["--accent"] = hsl;
+        const clean = effectivePrimary.replace("#", "");
+        if (clean.length >= 6) {
+          const r = parseInt(clean.slice(0, 2), 16);
+          const g = parseInt(clean.slice(2, 4), 16);
+          const b = parseInt(clean.slice(4, 6), 16);
+          const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          vars["--primary-foreground"] = luma > 0.58 ? "220 11% 5%" : "0 0% 100%";
         }
       }
-
-      if (bgHsl) {
-        // Offset layering calculations
-        const bgParts = bgHsl.replace(/%/g, '').split(" ");
-        const bgH = bgParts[0];
-        const bgS = bgParts[1];
-        const bgL = parseFloat(bgParts[2]);
-
-        let cardHsl = "";
-        let popoverHsl = "";
-
-        if (bgIsLight) {
-          cardHsl = "0 0% 100%";
-          popoverHsl = "0 0% 100%";
-
-          document.documentElement.style.setProperty('--background', bgHsl);
-          document.documentElement.style.setProperty('--card', cardHsl);
-          document.documentElement.style.setProperty('--popover', popoverHsl);
-          document.documentElement.style.setProperty('--sidebar-background', bgHsl);
-
-          // Contrast safe variables for Light Mode
-          document.documentElement.style.setProperty('--foreground', '222 47% 11%');
-          document.documentElement.style.setProperty('--card-foreground', '222 47% 11%');
-          document.documentElement.style.setProperty('--popover-foreground', '222 47% 11%');
-          document.documentElement.style.setProperty('--muted', '210 40% 95%');
-          document.documentElement.style.setProperty('--muted-foreground', '215.4 16.3% 42%');
-          document.documentElement.style.setProperty('--border', '214.3 31.8% 88%');
-
-          // Glass and glow variables for Light Mode
-          document.documentElement.style.setProperty('--glass-bg', '255 255 255 / 0.75');
-          document.documentElement.style.setProperty('--glass-border', primaryHslRaw ? `${primaryHslRaw} / 0.12` : '214.3 31.8% 88% / 0.12');
-          document.documentElement.style.setProperty('--glow-primary', primaryHslRaw ? `hsl(${primaryHslRaw} / 0.12)` : 'rgba(99, 102, 241, 0.12)');
-          document.documentElement.style.setProperty('--glow-accent', accentHslRaw ? `hsl(${accentHslRaw} / 0.12)` : 'rgba(192, 132, 252, 0.12)');
-          document.documentElement.style.setProperty('--particle-opacity', '0.03');
-        } else {
-          const cardL = Math.min(18, bgL + 4.5);
-          const popoverL = Math.min(22, bgL + 7.0);
-          cardHsl = `${bgH} ${bgS}% ${cardL}%`;
-          popoverHsl = `${bgH} ${bgS}% ${popoverL}%`;
-
-          document.documentElement.style.setProperty('--background', bgHsl);
-          document.documentElement.style.setProperty('--card', cardHsl);
-          document.documentElement.style.setProperty('--popover', popoverHsl);
-          document.documentElement.style.setProperty('--sidebar-background', bgHsl);
-
-          // Contrast safe variables for Dark Mode
-          document.documentElement.style.setProperty('--foreground', '210 40% 98%');
-          document.documentElement.style.setProperty('--card-foreground', '210 40% 98%');
-          document.documentElement.style.setProperty('--popover-foreground', '210 40% 98%');
-          document.documentElement.style.setProperty('--muted', '217.2 32.6% 14%');
-          document.documentElement.style.setProperty('--muted-foreground', '215 20.2% 65%');
-          document.documentElement.style.setProperty('--border', '217.2 32.6% 14.5%');
-
-          // Glass and glow variables for Dark Mode
-          document.documentElement.style.setProperty('--glass-bg', `${cardHsl.replace(/%/g, '')} / 0.5`);
-          document.documentElement.style.setProperty('--glass-border', primaryHslRaw ? `${primaryHslRaw} / 0.22` : '217.2 32.6% 25% / 0.22');
-          document.documentElement.style.setProperty('--glow-primary', primaryHslRaw ? `hsl(${primaryHslRaw} / 0.25)` : 'rgba(99, 102, 241, 0.25)');
-          document.documentElement.style.setProperty('--glow-accent', accentHslRaw ? `hsl(${accentHslRaw} / 0.25)` : 'rgba(192, 132, 252, 0.25)');
-          document.documentElement.style.setProperty('--particle-opacity', '0.07');
-        }
-      }
-
-      // 4. Rebuild Dynamic Gradients
-      if (primaryHslRaw && accentHslRaw) {
-        document.documentElement.style.setProperty('--gradient-primary', `linear-gradient(135deg, hsl(${primaryHslRaw}), hsl(${accentHslRaw}))`);
-        document.documentElement.style.setProperty('--gradient-text', `linear-gradient(135deg, hsl(${primaryHslRaw}), hsl(${accentHslRaw}))`);
-      }
-    } catch (e) {
-      console.warn("Dynamic Theme Engine failed to load or apply styles:", e);
     }
-  }, [settings, theme]);
+
+    const rawFont = settings?.themeFontFamily?.trim();
+    if (
+      rawFont &&
+      rawFont !== "Poppins" &&
+      (activePreset === "editorial" || rawFont !== presetDefaults.fontFamily)
+    ) {
+      vars["--font-heading"] = `"${rawFont}", "Plus Jakarta Sans", sans-serif`;
+    }
+
+    return vars as React.CSSProperties;
+  })();
+
+  useEffect(() => {
+    const root = document.documentElement.style;
+    const varsToClear = [
+      "--background", "--foreground", "--card", "--card-foreground",
+      "--popover", "--popover-foreground", "--primary", "--primary-foreground",
+      "--ring", "--accent", "--secondary", "--muted", "--muted-foreground",
+      "--border", "--sidebar-background", "--sidebar-primary", "--sidebar-accent",
+      "--gradient-primary", "--gradient-text", "--font-heading",
+    ];
+    for (const v of varsToClear) {
+      root.removeProperty(v);
+    }
+
+    // Load preset-specific Google Fonts ONLY for non-editorial presets
+    const presetLinkId = "preset-theme-fonts";
+    const presetFontUrl = PRESET_FONT_URLS[activePreset];
+    let presetLink = document.getElementById(presetLinkId) as HTMLLinkElement | null;
+    if (presetFontUrl) {
+      if (!presetLink) {
+        presetLink = document.createElement("link");
+        presetLink.id = presetLinkId;
+        presetLink.rel = "stylesheet";
+        document.head.appendChild(presetLink);
+      }
+      if (presetLink.href !== presetFontUrl) {
+        presetLink.href = presetFontUrl;
+      }
+    } else if (presetLink) {
+      presetLink.remove();
+    }
+
+    // Sync active Appearance overrides to :root for modals/portals/admin controls too
+    const styleRecord = themeShellStyle as Record<string, string>;
+    for (const [k, val] of Object.entries(styleRecord)) {
+      if (val) root.setProperty(k, val);
+    }
+
+    const dynamicFontLinkId = "dynamic-theme-font";
+    const fontName = settings?.themeFontFamily?.trim();
+    if (fontName && fontName !== "Poppins" && Boolean(styleRecord["--font-heading"])) {
+      let linkElement = document.getElementById(dynamicFontLinkId) as HTMLLinkElement | null;
+      if (!linkElement) {
+        linkElement = document.createElement("link");
+        linkElement.id = dynamicFontLinkId;
+        linkElement.rel = "stylesheet";
+        document.head.appendChild(linkElement);
+      }
+      const targetHref = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fontName)}:wght@400;500;600;700&display=swap`;
+      if (linkElement.href !== targetHref) {
+        linkElement.href = targetHref;
+      }
+    } else {
+      document.getElementById(dynamicFontLinkId)?.remove();
+    }
+  }, [settings, theme, activePreset, themeShellStyle]);
 
   return (
     <>
-      {/* Welcome Greeting Intro */}
       <AnimatePresence>
-        {showIntro && settings?.introEnabled !== false && (
+        {showIntro && isHomePage && settings?.introEnabled !== false && (
           <IntroTransition
             key="main-intro"
             onComplete={handleIntroComplete}
-            style={settings?.introStyle || 'namaste'}
-            primaryText={settings?.introPrimaryText || 'नमस्ते'}
-            subtitle={settings?.introSubtitle || 'Namaste'}
-            tagline={settings?.introTagline || 'Welcome to my universe'}
+            style={settings?.introStyle || "namaste"}
+            primaryText={settings?.introPrimaryText || "नमस्ते"}
+            subtitle={settings?.introSubtitle || "Namaste"}
+            tagline={settings?.introTagline || "Shivansh Vyas · AI Engineering"}
             colors={settings?.introColors}
-            duration={settings?.introDuration || 3000}
+            duration={Number(settings?.introDuration) || 1700}
           />
         )}
       </AnimatePresence>
 
-      <div className="w-full min-h-screen overflow-x-hidden flex flex-col relative">
-        {/* Global Trailing Interactive Cursor */}
-        {cursorEnabled && <InteractiveCursor />}
+      <div className="w-full min-h-dvh overflow-x-clip flex flex-col relative bg-background text-foreground">
+        {/* Admin auth opens via /admin route or Ctrl+L shortcut (no public padlock badge) */}
+        <AdminAuth isAdmin={isAdmin} setIsAdmin={setIsAdmin} forceOpen={isAdminRoute} />
 
-        {/* Global Cursor Ambient Glow */}
-        {cursorEnabled && <CursorGlow />}
+        <div
+          className="portfolio-theme-shell min-h-dvh flex flex-col bg-background text-foreground"
+          data-preset={activePreset}
+          style={themeShellStyle}
+        >
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              <Route path="/" element={<Index />} />
+              <Route path="/admin" element={<Index />} />
+              <Route path="/projects" element={<AllProjects />} />
+              <Route path="/project/:id" element={<ProjectDetail />} />
+              <Route path="/blog" element={<Blog />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
 
-        {/* Global Dynamic Text Interaction */}
-        <GlobalTextEffector />
-
-        {/* Global Scroll Reveal Animation */}
-        <GlobalScrollReveal />
-
-        {/* Global Seamless Rope Light Layer */}
-        {settings?.edgeLightsEnabled !== false && <EdgeRopeLight />}
-
-        {/* Global floating lock — visible on every page */}
-        <AdminAuth isAdmin={isAdmin} setIsAdmin={setIsAdmin} />
-
-        <Suspense fallback={<PageLoader />}>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/projects" element={<AllProjects />} />
-            <Route path="/project/:id" element={<ProjectDetail />} />
-            <Route path="/blog" element={<Blog />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
-
-        {isHomePage && !isAdmin && <ChatAssistant />}
+          {isHomePage && !isAdmin && <ChatAssistant />}
+        </div>
       </div>
     </>
   );

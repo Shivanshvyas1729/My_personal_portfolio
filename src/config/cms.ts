@@ -1,14 +1,6 @@
 import { resolveConfig } from "./env.js";
 
 export const cmsConfig = {
-  get adminPassword(): string | undefined {
-    return resolveConfig().adminPassword;
-  },
-
-  get adminUsername(): string | undefined {
-    return resolveConfig().adminUsername;
-  },
-
   get isLocalMode(): boolean {
     return resolveConfig().isLocalMode;
   },

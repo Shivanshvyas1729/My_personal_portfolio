@@ -1,35 +1,44 @@
-import { Suspense, lazy } from "react";
 import Navbar from "@/components/portfolio/Navbar";
 import Hero from "@/components/portfolio/Hero";
-import About from "@/components/portfolio/About";
-import SEO from "@/components/portfolio/SEO";
-import Education from "@/components/portfolio/Education";
-import Experience from "@/components/portfolio/Experience";
+import Projects from "@/components/portfolio/Projects";
 import Skills from "@/components/portfolio/Skills";
 import Services from "@/components/portfolio/Services";
-import Projects from "@/components/portfolio/Projects";
+import About from "@/components/portfolio/About";
+import Experience from "@/components/portfolio/Experience";
+import Education from "@/components/portfolio/Education";
 import Contact from "@/components/portfolio/Contact";
 import Footer from "@/components/portfolio/Footer";
+import SEO from "@/components/portfolio/SEO";
+import EffectsStage from "@/components/effects/EffectsStage";
+import { useCMSData } from "@/context/CMSContext";
 
-const TechSphere = lazy(() => import("@/components/portfolio/TechSphere"));
+const Index = () => {
+  const settings = useCMSData((d) => d.settings);
 
-const Index = () => (
-  <div className="min-h-screen bg-background w-full overflow-x-hidden flex flex-col relative">
-    <SEO />
-    <Navbar />
-    <Hero />
-    <About />
-    <Education />
-    <Experience />
-    <Skills />
-    <Suspense fallback={<div className="h-[400px] w-full flex items-center justify-center bg-transparent"><div className="w-8 h-8 rounded-full border-2 border-primary/20 border-t-primary animate-spin" /></div>}>
-      <TechSphere />
-    </Suspense>
-    <Services />
-    <Projects />
-    <Contact />
-    <Footer />
-  </div>
-);
+  return (
+    <div className="min-h-dvh bg-background w-full overflow-x-clip flex flex-col relative">
+      <SEO />
+      <Navbar />
+      <main>
+        <Hero />
+        <Projects />
+        <Skills />
+        <Services />
+        <About />
+        <Experience />
+        <Education />
+        <Contact />
+      </main>
+      <Footer />
+      <EffectsStage
+        backgroundEffect="none"
+        cursorEffect={settings?.cursorEffect}
+        filmGrainEnabled={settings?.filmGrainEnabled}
+        accentColor={settings?.themePrimaryColor}
+        intensity={settings?.effectIntensity}
+      />
+    </div>
+  );
+};
 
 export default Index;

@@ -110,6 +110,14 @@ export interface Project {
   }>;
 }
 
+export type ThemePreset = 'editorial' | 'hand-drawn' | 'print-editorial' | 'observatory';
+export type HeroLayout = 'editorial' | 'blob-reveal' | 'poster-parallax';
+export type HeroBackgroundEffect = 'none' | 'liquid-ether' | 'lightning' | 'tubes' | 'contour';
+export type ProjectsLayout = 'grid' | 'stacking-cards' | 'horizontal-rail';
+export type TimelineLayout = 'rows' | 'dock-magnifier' | 'observatory-starfield';
+export type AboutLayout = 'editorial' | 'clip-manifesto';
+export type CursorEffect = 'none' | 'ribbons';
+
 export interface Settings {
   [key: string]: unknown;
   ropeLightColors?: string[];
@@ -169,6 +177,18 @@ export interface Settings {
   introTagline?: string;
   introColors?: string[];
   introDuration?: number;
+
+  // Design Studio & Visual Preset Settings
+  themePreset?: ThemePreset;
+  heroLayout?: HeroLayout;
+  heroBackgroundEffect?: HeroBackgroundEffect;
+  heroSecondaryImage?: string;
+  projectsLayout?: ProjectsLayout;
+  timelineLayout?: TimelineLayout;
+  aboutLayout?: AboutLayout;
+  cursorEffect?: CursorEffect;
+  filmGrainEnabled?: boolean;
+  effectIntensity?: number;
 }
 
 export interface PortfolioData {
@@ -276,10 +296,62 @@ export const LIGHT_DEFAULTS = {
   sharpLightSpeedLight: 12.0,
 };
 
+export const THEME_PRESET_DEFAULTS: Record<
+  ThemePreset,
+  { accentColor: string; accentLabel: string; fontFamily: string }
+> = {
+  editorial: {
+    accentColor: '#10b981',
+    accentLabel: 'Emerald',
+    fontFamily: 'Plus Jakarta Sans',
+  },
+  'hand-drawn': {
+    accentColor: '#FF4D4D',
+    accentLabel: 'Marker Red',
+    fontFamily: 'Kalam',
+  },
+  'print-editorial': {
+    accentColor: '#EF463C',
+    accentLabel: 'Crimson',
+    fontFamily: 'Anton',
+  },
+  observatory: {
+    accentColor: '#C64A32',
+    accentLabel: 'Coral',
+    fontFamily: 'Archivo',
+  },
+};
+
+export const DESIGN_STUDIO_DEFAULTS: Required<Pick<
+  Settings,
+  | 'themePreset'
+  | 'heroLayout'
+  | 'heroBackgroundEffect'
+  | 'heroSecondaryImage'
+  | 'projectsLayout'
+  | 'timelineLayout'
+  | 'aboutLayout'
+  | 'cursorEffect'
+  | 'filmGrainEnabled'
+  | 'effectIntensity'
+>> = {
+  themePreset: 'editorial',
+  heroLayout: 'editorial',
+  heroBackgroundEffect: 'none',
+  heroSecondaryImage: '',
+  projectsLayout: 'grid',
+  timelineLayout: 'rows',
+  aboutLayout: 'editorial',
+  cursorEffect: 'none',
+  filmGrainEnabled: false,
+  effectIntensity: 0.55,
+};
+
 export const portfolioData: PortfolioData = {
   ...parsedData,
   settings: {
     ...LIGHT_DEFAULTS,
+    ...DESIGN_STUDIO_DEFAULTS,
     ...(parsedData?.settings || {})
   },
   projects,
@@ -316,6 +388,7 @@ export async function getLivePortfolioData(): Promise<PortfolioData> {
       ...pData,
       settings: {
         ...LIGHT_DEFAULTS,
+        ...DESIGN_STUDIO_DEFAULTS,
         ...(pData?.settings || {})
       },
       projects: (sData?.projects || []).sort((a: any, b: any) => (b.id || 0) - (a.id || 0)),

@@ -315,7 +315,6 @@ export function AdminPanel({ onSuccess }: AdminPanelProps) {
 
     try {
       const { ok, data } = await apiFetch(API_ROUTES.saveBlog, {
-        password: sessionStorage.getItem("sitePassword") || "",
         blogData: payload,
       });
 
@@ -351,7 +350,6 @@ export function AdminPanel({ onSuccess }: AdminPanelProps) {
 
     try {
       const { ok, data } = await apiFetch(API_ROUTES.deleteBlog, {
-        password: sessionStorage.getItem("sitePassword") || "",
         postId: post.id,
         postSlug: post.slug,
       });

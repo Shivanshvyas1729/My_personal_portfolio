@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Calendar, Clock, Lock, Trash2, Loader2 } from "lucide-react";
 import { BlogPost } from "@/pages/Blog";
 import { apiFetch, API_ROUTES } from "@/lib/apiClient";
-import Tilt from "react-parallax-tilt";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
@@ -38,7 +37,6 @@ export function BlogCard({ post, onClick, isAdmin, onDelete }: BlogCardProps) {
 
     try {
       const { ok, data } = await apiFetch(API_ROUTES.deleteBlog, {
-        password: sessionStorage.getItem("sitePassword") || "",
         postId:   post.id,
         postSlug: post.slug,
       });
@@ -53,17 +51,9 @@ export function BlogCard({ post, onClick, isAdmin, onDelete }: BlogCardProps) {
   };
 
   return (
-    <Tilt
-      tiltMaxAngleX={4}
-      tiltMaxAngleY={4}
-      perspective={1200}
-      scale={1.015}
-      transitionSpeed={1500}
-      className="h-full w-full"
-    >
       <article
         onClick={!confirmDelete ? onClick : undefined}
-        className={`glass-card p-6 md:p-8 rounded-2xl hover:border-primary/45 transition-all duration-300 hover:shadow-2xl hover:shadow-primary/5 relative h-full flex flex-col
+        className={`editorial-surface-hover p-6 md:p-8 relative h-full flex flex-col
           ${post.draft ? "border-dashed border-destructive/50 opacity-80" : ""}
           ${confirmDelete ? "border-destructive/60 cursor-default" : "cursor-pointer"}
         `}
@@ -186,6 +176,5 @@ export function BlogCard({ post, onClick, isAdmin, onDelete }: BlogCardProps) {
         </div>
       )}
     </article>
-  </Tilt>
   );
 }

@@ -1,58 +1,68 @@
+import { useState } from "react";
 import { portfolioData as initialData } from "@/data/portfolioData";
 import { useCMSData } from "@/context/CMSContext";
-import { Github, Linkedin, Mail, ArrowUp } from "lucide-react";
-import Magnetic from "@/components/ui/Magnetic";
+import { ArrowUp, Brain } from "lucide-react";
+import { KnowledgeModal } from "./KnowledgeModal";
 
 const Footer = () => {
   const personal = useCMSData(d => d.personal) || initialData.personal;
-  
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
-    <footer className="relative border-t border-border/10 pt-8 pb-10 px-6 bg-background overflow-hidden">
-      {/* Subtle Background Glow */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-32 bg-primary/5 blur-[100px] -z-10 pointer-events-none" />
-
-      <div className="container mx-auto">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-8 pt-4">
-          <div className="flex flex-col items-center md:items-start gap-4">
-            <h3 className="font-heading text-xl font-bold gradient-text inline-block no-reveal">
-              {personal?.name || initialData.personal.name}
-              <span className="text-foreground">.</span>
-            </h3>
-            <div className="flex flex-col md:flex-row items-center gap-2 text-[12px] font-medium tracking-tight text-muted-foreground/40">
-              <span>© {new Date().getFullYear()} All rights reserved.</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-6 relative">
-            <Magnetic strength={0.2}>
-              <button
-                onClick={scrollToTop}
-                className="p-3 rounded-xl glass-card text-muted-foreground hover:text-primary hover:border-primary/50 transition-all duration-300 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest"
-              >
-                Back to top <ArrowUp size={14} />
-              </button>
-            </Magnetic>
-          </div>
+    <footer className="border-t border-border py-10 px-4 md:px-8 bg-background">
+      <div className="container mx-auto max-w-6xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+          <span className="font-heading text-sm font-bold text-foreground">
+            {personal?.name || initialData.personal.name}
+            <span className="text-primary">.</span>
+          </span>
+          <span className="text-xs text-muted-foreground font-mono">
+            © {new Date().getFullYear()}
+          </span>
         </div>
 
+        <div className="flex flex-wrap items-center gap-5 text-xs text-muted-foreground">
+          <button
+            onClick={() => setKnowledgeOpen(true)}
+            className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+          >
+            <Brain size={13} />
+            Knowledge Matrix
+          </button>
+          {personal?.github && (
+            <a
+              href={personal.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-foreground transition-colors"
+            >
+              GitHub
+            </a>
+          )}
+          {personal?.linkedin && (
+            <a
+              href={personal.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-foreground transition-colors"
+            >
+              LinkedIn
+            </a>
+          )}
+          <button
+            onClick={scrollToTop}
+            className="inline-flex items-center gap-1 text-foreground hover:text-primary transition-colors font-medium"
+          >
+            Top <ArrowUp size={13} />
+          </button>
+        </div>
       </div>
 
-      {/* Subtle Developer Signature Easter Egg */}
-      <div className="absolute bottom-2 left-4 pointer-events-none md:pointer-events-auto">
-        <span 
-          className="text-[10px] font-mono tracking-tighter text-foreground/10 hover:text-primary hover:opacity-100 transition-all duration-700 cursor-help select-none no-reveal block px-2 py-1"
-          onClick={() => {
-            const _0x1c = atob('aHR0cHM6Ly93d3cubGlua2VkaW4uY29tL2luL3NoaXZhbnNodnlhcy8=');
-            window.open(_0x1c, '_blank');
-          }}
-        >
-          :: crafted_by_shivansh
-        </span>
-      </div>
+      <KnowledgeModal isOpen={knowledgeOpen} onClose={() => setKnowledgeOpen(false)} />
     </footer>
   );
 };

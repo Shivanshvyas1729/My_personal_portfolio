@@ -13,10 +13,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const body     = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
-    const password = body.password;
-    const blogData = body.blogData;
-
-    const result = await coreSaveBlog(password, blogData);
+    const result   = await coreSaveBlog(
+      { password: body.password, token: body.token, headers: req.headers },
+      body.blogData
+    );
 
     if (result.headers) {
       Object.entries(result.headers).forEach(([k, v]) => res.setHeader(k, v as string));

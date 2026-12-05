@@ -1,51 +1,160 @@
+import { useEffect, useRef, useState } from "react";
 import { portfolioData as initialData, hasContent } from "@/data/portfolioData";
 import { useCMSData } from "@/context/CMSContext";
-import AnimatedSection from "./AnimatedSection";
-import { Award } from "lucide-react";
+import { usePrefersReducedMotion } from "@/components/effects/effectUtils";
+import { cn } from "@/lib/utils";
 
 const About = () => {
-  const about = useCMSData(d => d.about) || initialData.about;
-  
-  const marqueeTexts = about?.marqueeTexts || initialData.about.marqueeTexts;
-  const marquee = marqueeTexts.length < 3
-    ? [...marqueeTexts, ...marqueeTexts, ...marqueeTexts]
-    : [...marqueeTexts, ...marqueeTexts];
+  const about = useCMSData((d) => d.about) || initialData.about;
+  const settings = useCMSData((d) => d.settings);
+  const certifications = about?.certifications || initialData.about.certifications;
+  const statementText = about?.description || initialData.about.description;
+
+  const aboutLayout = settings?.aboutLayout || "editorial";
+  const isHandDrawn = settings?.themePreset === "hand-drawn";
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [manifestoRevealed, setManifestoRevealed] = useState(prefersReducedMotion);
+  const [showAllCerts, setShowAllCerts] = useState(false);
+
+  const manifestoRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (aboutLayout !== "clip-manifesto") {
+      return;
+    }
+
+    if (prefersReducedMotion || typeof IntersectionObserver === "undefined") {
+      setManifestoRevealed(true);
+      return;
+    }
+
+    const containerEl = manifestoRef.current;
+    if (!containerEl) return;
+
+    setManifestoRevealed(false);
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setManifestoRevealed(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 }
+    );
+
+    observer.observe(containerEl);
+    return () => observer.disconnect();
+  }, [aboutLayout, prefersReducedMotion]);
 
   return (
-    <section id="about" className="section-padding overflow-hidden">
-      {/* Marquee */}
-      <div className="mb-16 -mx-4 overflow-hidden">
-        <div className="flex whitespace-nowrap marquee">
-          {marquee.map((text, i) => (
-            <span key={i} className="text-6xl md:text-8xl font-heading font-bold text-foreground/5 md:text-foreground/10 mx-8 select-none tracking-tight">
-              {text}
-            </span>
-          ))}
-        </div>
-      </div>
+    <section
+      id="about"
+      data-about-layout={aboutLayout}
+      className="section-padding border-b border-border"
+    >
+      <div className="container mx-auto max-w-6xl">
+        <div className="grid lg:grid-cols-[1fr,1.1fr] gap-6 md:gap-12 lg:gap-16 items-start">
+          <div>
+            <h2 className="text-2xl md:text-3xl font-heading font-bold text-foreground mb-4">
+              About
+            </h2>
 
-      <div className="container mx-auto">
-        <AnimatedSection>
-          <h2 className="text-sm font-medium text-primary tracking-widest uppercase mb-4">About Me</h2>
-          <div className="grid md:grid-cols-2 gap-12 items-start">
-            <div>
-              <p className="text-lg text-muted-foreground leading-relaxed">
-                {about?.description || initialData.about.description}
-              </p>
-            </div>
-            {hasContent(about?.certifications) && (
-              <div className="space-y-4">
-                <h3 className="text-foreground font-heading font-semibold text-lg mb-4">Certifications</h3>
-                {(about?.certifications || initialData.about.certifications).map((cert) => (
-                  <div key={cert} className="glass-card-hover p-4 flex items-start gap-3">
-                    <Award size={20} className="text-primary mt-0.5 shrink-0" />
-                    <span className="text-muted-foreground text-sm">{cert}</span>
-                  </div>
-                ))}
+            {aboutLayout === "clip-manifesto" ? (
+              <div
+                ref={manifestoRef}
+                data-testid="about-clip-manifesto"
+                data-reduced-motion={prefersReducedMotion ? "true" : undefined}
+                className="relative max-w-[44ch]"
+              >
+                <p className="text-2xl sm:text-3xl font-heading font-semibold leading-[1.25] tracking-tight text-foreground opacity-[0.34]">
+                  {statementText}
+                </p>
+                <p
+                  aria-hidden="true"
+                  data-testid="about-clip-overlay"
+                  className="pointer-events-none select-none absolute inset-0 text-2xl sm:text-3xl font-heading font-semibold leading-[1.25] tracking-tight text-foreground transition-[clip-path] duration-700 ease-out"
+                  style={{
+                    clipPath:
+                      prefersReducedMotion || manifestoRevealed
+                        ? "inset(0% 0 0 0)"
+                        : "inset(100% 0 0 0)",
+                  }}
+                >
+                  {statementText}
+                </p>
               </div>
+            ) : (
+              <p className="text-muted-foreground text-base leading-relaxed max-w-[58ch]">
+                {statementText}
+              </p>
             )}
           </div>
-        </AnimatedSection>
+
+          {hasContent(certifications) && (
+            <div
+              data-testid={
+                isHandDrawn ? "about-certifications-postit" : "about-certifications"
+              }
+              className={cn(
+                isHandDrawn &&
+                  "bg-[#fff9c4] text-[#2d2d2d] border-2 border-[#2d2d2d] rounded-sm p-6 shadow-[4px_4px_0px_0px_#2d2d2d] md:-rotate-1"
+              )}
+            >
+              <h3
+                className={cn(
+                  "text-sm font-mono uppercase tracking-wider mb-4",
+                  isHandDrawn ? "text-[#2d2d2d]/80 font-semibold" : "text-muted-foreground"
+                )}
+              >
+                Certifications &amp; Programs
+              </h3>
+              <ul
+                className={cn(
+                  "border-t",
+                  isHandDrawn ? "border-[#2d2d2d]/20" : "border-border"
+                )}
+              >
+                {certifications.map((cert, idx) => (
+                  <li
+                    key={cert}
+                    className={cn(
+                      "py-3 md:py-3.5 border-b text-sm items-start gap-3",
+                      !showAllCerts && idx >= 3 ? "hidden md:flex" : "flex",
+                      isHandDrawn
+                        ? "border-[#2d2d2d]/20 text-[#2d2d2d]"
+                        : "border-border text-foreground"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "font-mono text-xs mt-0.5 shrink-0",
+                        isHandDrawn ? "text-[#2d2d2d] font-bold" : "text-primary"
+                      )}
+                    >
+                      —
+                    </span>
+                    <span>{cert}</span>
+                  </li>
+                ))}
+              </ul>
+              {certifications.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllCerts((prev) => !prev)}
+                  className={cn(
+                    "md:hidden mt-3 text-xs font-mono hover:underline",
+                    isHandDrawn ? "text-[#2d2d2d] font-semibold" : "text-primary"
+                  )}
+                >
+                  {showAllCerts
+                    ? "Show fewer certifications"
+                    : `Show all ${certifications.length} certifications (+${certifications.length - 3})`}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

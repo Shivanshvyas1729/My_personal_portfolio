@@ -39,11 +39,13 @@ const AllProjects = () => {
       <Navbar />
       <div className="flex-1 section-padding pt-28">
         <div className="container mx-auto">
-          <div className="mb-12">
-            <h1 className="text-4xl md:text-5xl font-heading font-bold mb-4">
-              All <span className="gradient-text">Projects</span>
+          <div className="mb-10">
+            <h1 className="text-3xl md:text-4xl font-heading font-bold text-foreground mb-2">
+              All Projects
             </h1>
-            <p className="text-muted-foreground">Browse all my work by category or domain.</p>
+            <p className="text-muted-foreground text-sm md:text-base">
+              Browse shipped systems by engineering category or domain.
+            </p>
           </div>
 
           <div className="flex flex-col md:flex-row gap-8 lg:gap-12">
@@ -106,17 +108,17 @@ const AllProjects = () => {
                         <button
                           key={dom}
                           onClick={() => setSelectedDomain(dom)}
-                          className={`flex items-center justify-between w-full px-4 py-2.5 rounded-lg text-sm transition-all duration-300 border ${
+                          className={`flex items-center justify-between w-full px-3.5 py-2 rounded-md text-sm transition-colors border ${
                             selectedDomain === dom
-                              ? "bg-amber-500/15 text-amber-500 border-amber-500/30 shadow-sm shadow-amber-500/10 font-semibold"
-                              : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground hover:border-border/30"
+                              ? "bg-primary/10 text-primary border-primary/30 font-semibold"
+                              : "border-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
                           }`}
                         >
                           <span className="font-medium">{dom}</span>
-                          <span className={`text-xs px-2 py-0.5 rounded-full ${
+                          <span className={`text-xs font-mono px-2 py-0.5 rounded ${
                             selectedDomain === dom
-                              ? "bg-amber-500/20 text-amber-500"
-                              : "bg-secondary/20 text-secondary-foreground"
+                              ? "bg-primary/15 text-primary"
+                              : "bg-secondary text-muted-foreground"
                           }`}>
                             {domainCounts[dom] || 0}
                           </span>

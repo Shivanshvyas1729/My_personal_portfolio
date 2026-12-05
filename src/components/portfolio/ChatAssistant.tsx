@@ -3,6 +3,8 @@ import { useCMSData } from "@/context/CMSContext";
 import { MessageSquare, X, Send, Bot, User, Loader2, ExternalLink, Trash2 } from "lucide-react";
 import { getChatResponse } from "@/services/chatService";
 import { motion, AnimatePresence, useDragControls } from "framer-motion";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 interface Message {
   role: "user" | "bot";
@@ -16,55 +18,70 @@ const QUICK_BUTTONS = [
   "How can I contact you?",
 ];
 
-const renderContent = (text: string) => {
-  const lines = text.split("\n");
-  return lines.map((line, i) => {
-    const renderInline = (str: string) => {
-      const parts = str.split(/(\[.+?\]\(.+?\)|https?:\/\/[^\s]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,24}|\*\*.+?\*\*)/g);
-      
-      return parts.map((part, j) => {
-        if (!part) return null;
-        if (part.startsWith("**") && part.endsWith("**")) {
-          return <strong key={j} className="font-bold text-foreground">{part.slice(2, -2)}</strong>;
-        }
-        const markdownLinkMatch = part.match(/^\[(.+?)\]\((.+?)\)$/);
-        if (markdownLinkMatch) {
+const renderContent = (text: string) => (
+  <div className="space-y-1.5 break-words">
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        h1: ({ children }) => (
+          <h3 className="text-[13.5px] font-bold text-foreground mt-2 first:mt-0 mb-1">{children}</h3>
+        ),
+        h2: ({ children }) => (
+          <h4 className="text-[13px] font-bold text-foreground mt-2 first:mt-0 mb-1">{children}</h4>
+        ),
+        h3: ({ children }) => (
+          <h5 className="text-[12.5px] font-semibold text-foreground mt-1.5 first:mt-0 mb-0.5">{children}</h5>
+        ),
+        h4: ({ children }) => (
+          <h6 className="text-[12px] font-semibold text-foreground mt-1.5 first:mt-0 mb-0.5">{children}</h6>
+        ),
+        p: ({ children }) => <p className="leading-relaxed mb-1 last:mb-0">{children}</p>,
+        ul: ({ children }) => <ul className="list-disc pl-4 space-y-0.5 my-1">{children}</ul>,
+        ol: ({ children }) => <ol className="list-decimal pl-4 space-y-0.5 my-1">{children}</ol>,
+        li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+        strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
+        blockquote: ({ children }) => (
+          <blockquote className="border-l-2 border-primary/50 pl-2.5 text-muted-foreground italic my-1">
+            {children}
+          </blockquote>
+        ),
+        code: ({ className, children }) => {
+          const isBlock = Boolean(className);
+          if (isBlock) {
+            return (
+              <code className="block font-mono text-[11px] bg-background/90 border border-border rounded p-2 overflow-x-auto my-1">
+                {children}
+              </code>
+            );
+          }
           return (
-            <a key={j} href={markdownLinkMatch[2]} target="_blank" rel="noopener noreferrer"
-              className="text-primary font-medium hover:underline inline-flex items-center gap-0.5 transition-all">
-              {markdownLinkMatch[1]}<ExternalLink size={10} className="shrink-0" />
+            <code className="font-mono text-[11px] bg-background/80 border border-border/60 rounded px-1 py-0.5 text-foreground">
+              {children}
+            </code>
+          );
+        },
+        pre: ({ children }) => <pre className="my-1">{children}</pre>,
+        a: ({ href, children }) => {
+          const safeHref = href && /^(https?:\/\/|mailto:)/i.test(href) ? href : undefined;
+          if (!safeHref) return <span>{children}</span>;
+          return (
+            <a
+              href={safeHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary font-medium hover:underline inline-flex items-center gap-0.5 break-all"
+            >
+              {children}
+              <ExternalLink size={10} className="shrink-0 opacity-75" />
             </a>
           );
-        }
-        if (/^https?:\/\//.test(part)) {
-          const cleanUrl = part.replace(/[.,!?;:]$/, "");
-          const displayUrl = cleanUrl.replace(/^https?:\/\/(www\.)?/, "");
-          return (
-            <a key={j} href={cleanUrl} target="_blank" rel="noopener noreferrer"
-              className="text-primary font-medium hover:underline inline-flex items-center gap-0.5 transition-all break-all">
-              {displayUrl}<ExternalLink size={10} className="shrink-0 opacity-70" />
-            </a>
-          );
-        }
-        if (/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(part)) {
-          return (
-            <a key={j} href={`mailto:${part}`}
-              className="text-primary font-medium hover:underline transition-all underline-offset-4">
-              {part}
-            </a>
-          );
-        }
-        return <span key={j}>{part}</span>;
-      });
-    };
-
-    if (line.startsWith("• ") || line.startsWith("- ")) {
-      return <li key={i} className="ml-3 list-disc">{renderInline(line.slice(2))}</li>;
-    }
-    if (line.trim() === "") return <br key={i} />;
-    return <p key={i}>{renderInline(line)}</p>;
-  });
-};
+        },
+      }}
+    >
+      {text}
+    </ReactMarkdown>
+  </div>
+);
 
 const ChatAssistant = () => {
   const settings = useCMSData(d => d.settings);
@@ -73,6 +90,7 @@ const ChatAssistant = () => {
   const [messages, setMessages] = useState<Message[]>([initialMessage]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
   const [dimensions, setDimensions] = useState({ w: 360, h: 520 });
   const [isResizing, setIsResizing] = useState(false);
   
@@ -185,23 +203,54 @@ const ChatAssistant = () => {
   };
 
   const handleSend = async (text: string) => {
-    if (!text.trim() || isTyping) return;
+    if (!text.trim() || isTyping || isStreaming) return;
+    const history = messages.slice(1).map((m) => ({
+      role: (m.role === "bot" ? "assistant" : "user") as "user" | "assistant",
+      content: m.content,
+    }));
     setMessages(prev => [...prev, { role: "user", content: text }]);
     setInput("");
     setIsTyping(true);
+    setIsStreaming(true);
+
+    let streamedIntoMessage = false;
     try {
       const response = await getChatResponse(
         text,
         settings?.chatbotWorkMode,
         settings?.chatbotMaxTokens,
         settings?.chatbotModel,
-        settings?.chatbotBaseUrl
+        settings?.chatbotBaseUrl,
+        history,
+        (partialText) => {
+          const isFirstChunk = !streamedIntoMessage;
+          streamedIntoMessage = true;
+          setMessages((prev) => {
+            if (isFirstChunk) {
+              return [...prev, { role: "bot", content: partialText }];
+            }
+            const next = [...prev];
+            next[next.length - 1] = { role: "bot", content: partialText };
+            return next;
+          });
+          setIsTyping(false);
+        }
       );
-      setMessages(prev => [...prev, { role: "bot", content: response }]);
+
+      if (!streamedIntoMessage) {
+        setMessages(prev => [...prev, { role: "bot", content: response }]);
+      } else {
+        setMessages((prev) => {
+          const next = [...prev];
+          next[next.length - 1] = { role: "bot", content: response };
+          return next;
+        });
+      }
     } catch {
       setMessages(prev => [...prev, { role: "bot", content: "Sorry, I'm having trouble right now. Please try again." }]);
     } finally {
       setIsTyping(false);
+      setIsStreaming(false);
     }
   };
 
@@ -210,7 +259,7 @@ const ChatAssistant = () => {
   };
 
   const lastMessage = messages[messages.length - 1];
-  const showSuggestions = !isTyping && lastMessage?.role === 'bot';
+  const showSuggestions = !isTyping && !isStreaming && lastMessage?.role === 'bot';
 
   return (
     <>
@@ -233,25 +282,23 @@ const ChatAssistant = () => {
               width: dimensions.w, 
               height: dimensions.h,
               position: 'fixed',
-              bottom: 80,
+              bottom: 24,
               right: 24,
               zIndex: 101,
               originX: "calc(100% - 24px)",
               originY: "bottom"
             }}
             data-lenis-prevent
-            className="no-text-effect max-w-[calc(100vw-48px)] max-h-[calc(100vh-140px)] bg-background/95 backdrop-blur-3xl border border-border/60 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] flex flex-col overflow-hidden pointer-events-auto select-none"
+            className="no-text-effect max-w-[calc(100vw-48px)] max-h-[calc(100vh-140px)] bg-card border border-border rounded-lg shadow-2xl flex flex-col overflow-hidden pointer-events-auto select-none"
           >
             {/* Header - Drag Handle */}
             <div 
               onPointerDown={(e) => dragControls.start(e)}
-              className="flex items-center justify-between px-5 py-4 border-b border-border/40 bg-primary/5 cursor-grab active:cursor-grabbing shrink-0 relative overflow-hidden group/header"
+              className="flex items-center justify-between px-4 py-3 border-b border-border bg-secondary/40 cursor-grab active:cursor-grabbing shrink-0"
             >
-              {/* hover bg layer — isolated so it doesn't affect text color */}
-              <div className="absolute inset-0 bg-primary/10 opacity-0 group-hover/header:opacity-100 transition-opacity duration-200 pointer-events-none" />
-              <div className="flex items-center gap-3 relative z-10">
-                <div className="w-9 h-9 rounded-2xl bg-primary/20 flex items-center justify-center rotate-3 transition-transform">
-                  <Bot size={18} className="text-primary" />
+              <div className="flex items-center gap-2.5">
+                <div className="size-8 rounded-md bg-secondary border border-border flex items-center justify-center">
+                  <Bot size={16} className="text-primary" />
                 </div>
                 <div>
                   <p className="text-sm font-bold !text-foreground tracking-tight" style={{color: 'inherit'}} data-no-hover>AI Assistant</p>
@@ -265,8 +312,8 @@ const ChatAssistant = () => {
                       {settings?.chatbotWorkMode || 'auto'}
                     </span>
                     <span className="opacity-40">|</span>
-                    <span className="lowercase truncate max-w-[120px] font-medium text-muted-foreground/80" title={settings?.chatbotModel || import.meta.env.VITE_OPENAI_MODEL || 'gpt-4o-mini'}>
-                      {settings?.chatbotModel || import.meta.env.VITE_OPENAI_MODEL || 'gpt-4o-mini'}
+                    <span className="lowercase truncate max-w-[120px] font-medium text-muted-foreground/80" title={settings?.chatbotModel || 'gpt-4.1-nano'}>
+                      {settings?.chatbotModel || 'gpt-4.1-nano'}
                     </span>
                   </p>
                 </div>
@@ -293,13 +340,19 @@ const ChatAssistant = () => {
               <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4 scroll-smooth select-text">
                 {messages.map((m, i) => (
                   <div key={i} className={`flex gap-3 ${m.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
-                    <div className={`w-8 h-8 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${m.role === "user" ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary border border-primary/20"}`}>
-                      {m.role === "user" ? <User size={14} /> : <Bot size={14} />}
+                    <div className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 border ${m.role === "user" ? "bg-foreground text-background border-foreground" : "bg-secondary text-foreground border-border"}`}>
+                      {m.role === "user" ? <User size={13} /> : <Bot size={13} />}
                     </div>
-                    <div className={`max-w-[85%] px-4 py-3 rounded-2xl text-[13px] leading-relaxed relative ${
-                      m.role === "user" ? "bg-primary text-primary-foreground rounded-tr-sm" : "bg-muted/40 text-foreground rounded-tl-sm border border-border/30"
+                    <div className={`max-w-[85%] px-3.5 py-2.5 rounded-lg text-[13px] leading-relaxed relative ${
+                      m.role === "user" ? "bg-foreground text-background" : "bg-secondary text-foreground border border-border"
                     }`}>
                       {m.role === "bot" ? renderContent(m.content) : m.content}
+                      {isStreaming && m.role === "bot" && i === messages.length - 1 && (
+                        <span
+                          aria-hidden="true"
+                          className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-primary animate-pulse rounded-[1px]"
+                        />
+                      )}
                     </div>
                   </div>
                 ))}
@@ -317,12 +370,12 @@ const ChatAssistant = () => {
                   </div>
                 )}
 
-                {/* Suggestions nested inside scrollable area for better UX */}
+                {/* Suggestions nested inside scrollable area */}
                 {showSuggestions && (
-                  <div className="mt-2 flex flex-wrap gap-2 animate-in fade-in slide-in-from-bottom-1">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {QUICK_BUTTONS.map(btn => (
                       <button key={btn} onClick={() => handleSend(btn)}
-                        className="text-[11px] px-3 py-2 rounded-xl border border-primary/40 text-primary bg-primary/10 hover:bg-primary/20 hover:border-primary/60 transition-all hover:scale-105 active:scale-95 shadow-sm font-medium">
+                        className="text-[11px] px-2.5 py-1.5 rounded-md border border-border text-foreground bg-secondary hover:bg-secondary/80 hover:border-foreground/30 transition-colors font-medium">
                         {btn}
                       </button>
                     ))}
@@ -330,18 +383,18 @@ const ChatAssistant = () => {
                 )}
               </div>
 
-              <div className="p-4 border-t border-border/40 bg-background/50">
-                <form onSubmit={e => { e.preventDefault(); handleSend(input); }} className="flex items-center gap-3">
+              <div className="p-3.5 border-t border-border bg-card">
+                <form onSubmit={e => { e.preventDefault(); handleSend(input); }} className="flex items-center gap-2.5">
                   <input
                     type="text"
                     value={input}
                     onChange={e => setInput(e.target.value)}
                     placeholder="Message AI Assistant..."
-                    className="flex-1 bg-muted/30 border border-border/50 rounded-2xl px-5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground transition-all"
+                    className="flex-1 bg-background border border-border rounded-md px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
                   />
-                  <button type="submit" disabled={!input.trim() || isTyping}
-                    className="w-11 h-11 bg-primary text-primary-foreground rounded-2xl flex items-center justify-center disabled:opacity-30 hover:shadow-[0_8px_20px_rgba(59,130,246,0.3)] transition-all shrink-0 active:scale-90">
-                    <Send size={18} />
+                  <button type="submit" disabled={!input.trim() || isTyping || isStreaming}
+                    className="size-9 bg-primary text-primary-foreground rounded-md flex items-center justify-center disabled:opacity-40 hover:bg-primary/90 transition-colors shrink-0">
+                    <Send size={16} />
                   </button>
                 </form>
               </div>
@@ -363,31 +416,20 @@ const ChatAssistant = () => {
         )}
       </AnimatePresence>
 
-      {/* Floating Chat Button with Tooltip */}
-      <div className="fixed bottom-6 right-6 z-[110] flex items-center justify-end pointer-events-none">
-        <div className="relative flex items-center justify-end group/fab pointer-events-auto">
-          {/* Tooltip label */}
-          <span
-            className="absolute right-[calc(100%+12px)] pointer-events-none whitespace-nowrap text-[13px] font-semibold text-foreground bg-background/95 border border-border/60 backdrop-blur-xl px-3 py-1.5 rounded-xl shadow-lg
-              opacity-0 translate-x-2 group-hover/fab:opacity-100 group-hover/fab:translate-x-0
-              transition-all duration-200 ease-out select-none"
+      {/* Restrained Floating Chat Launcher (hidden while drawer is open) */}
+      {!isOpen && (
+        <div className="fixed bottom-6 right-6 z-[110] flex items-center justify-end pointer-events-none">
+          <button
+            onClick={() => setIsOpen(true)}
+            aria-label="Open AI Assistant"
+            className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-card text-foreground border border-border shadow-lg hover:border-foreground/30 hover:bg-secondary transition-colors text-xs font-medium"
           >
-            {isOpen ? "Close Chat" : "Chat with AI"}
-          </span>
-          <motion.button
-            whileHover={{ scale: 1.1, rotate: 5 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => setIsOpen(!isOpen)}
-            className="w-14 h-14 bg-primary text-primary-foreground rounded-2xl shadow-[0_10px_30px_rgba(59,130,246,0.5)] flex items-center justify-center transition-shadow hover:shadow-[0_15px_40px_rgba(59,130,246,0.6)]"
-          >
-            <AnimatePresence mode="wait">
-              <motion.div key={isOpen ? "o" : "c"} initial={{ opacity: 0, rotate: -45 }} animate={{ opacity: 1, rotate: 0 }} exit={{ opacity: 0, rotate: 45 }} transition={{ duration: 0.2 }}>
-                {isOpen ? <X size={24} /> : <MessageSquare size={24} />}
-              </motion.div>
-            </AnimatePresence>
-          </motion.button>
+            <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+            <MessageSquare size={15} className="text-muted-foreground" />
+            <span className="hidden sm:inline">Ask AI</span>
+          </button>
         </div>
-      </div>
+      )}
     </>
   );
 };

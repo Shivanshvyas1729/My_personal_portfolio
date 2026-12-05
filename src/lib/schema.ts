@@ -98,7 +98,7 @@ export const ResumeCategorySchema = z.object({
 });
 
 export const ResumeSchema = z.object({
-  url: z.string().url("Must be a valid URL").optional(),
+  url: z.union([z.string().url("Must be a valid URL"), z.literal("")]).optional().default(""),
   categories: z.array(ResumeCategorySchema).default([]),
 });
 
@@ -158,7 +158,19 @@ export const GlobalSettingsSchema = z.object({
   introTagline: z.string().optional(),
   introColors: z.array(z.string()).optional(),
   introDuration: z.number().min(1000).max(8000).optional(),
-});
+
+  // ─── Design Studio & Visual Presets ───
+  themePreset: z.enum(['editorial', 'hand-drawn', 'print-editorial', 'observatory']).optional().default('editorial'),
+  heroLayout: z.enum(['editorial', 'blob-reveal', 'poster-parallax']).optional().default('editorial'),
+  heroBackgroundEffect: z.enum(['none', 'liquid-ether', 'lightning', 'tubes', 'contour']).optional().default('none'),
+  heroSecondaryImage: z.string().optional().default(''),
+  projectsLayout: z.enum(['grid', 'stacking-cards', 'horizontal-rail']).optional().default('grid'),
+  timelineLayout: z.enum(['rows', 'dock-magnifier', 'observatory-starfield']).optional().default('rows'),
+  aboutLayout: z.enum(['editorial', 'clip-manifesto']).optional().default('editorial'),
+  cursorEffect: z.enum(['none', 'ribbons']).optional().default('none'),
+  filmGrainEnabled: z.boolean().optional().default(false),
+  effectIntensity: z.number().min(0.15).max(1.0).optional().default(0.55),
+}).passthrough();
 
 // Used if storing entire portfolio.yaml 
 export const PortfolioSchema = z.object({

@@ -10,16 +10,23 @@ import { motion, AnimatePresence } from "framer-motion";
 interface AdminAuthProps {
   isAdmin: boolean;
   setIsAdmin: (val: boolean) => void;
+  forceOpen?: boolean;
 }
 
-export function AdminAuth({ isAdmin, setIsAdmin }: AdminAuthProps) {
-  const [isOpen, setIsOpen] = useState(false);
+export function AdminAuth({ isAdmin, setIsAdmin, forceOpen = false }: AdminAuthProps) {
+  const [isOpen, setIsOpen] = useState(forceOpen);
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const { login, logout, hasAccess } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (forceOpen && !isAdmin) {
+      setIsOpen(true);
+    }
+  }, [forceOpen, isAdmin]);
 
   // Sync isAdmin with Context state
   useEffect(() => {
@@ -87,39 +94,27 @@ export function AdminAuth({ isAdmin, setIsAdmin }: AdminAuthProps) {
 
   return (
     <>
-      {/* Discreet bottom-left anchor */}
-      <div className="fixed bottom-6 left-6 sm:bottom-10 sm:left-10 z-50">
-        {isAdmin ? (
+      {/* Show floating Logout pill only when authenticated as admin/editor */}
+      {isAdmin && (
+        <div className="fixed bottom-6 left-6 z-50">
           <button
             onClick={handleLogout}
-            className="flex items-center gap-2 px-4 py-2 rounded-full bg-destructive/90 text-destructive-foreground text-sm font-medium shadow-lg hover:scale-105 transition-all backdrop-blur-md"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-md bg-destructive text-destructive-foreground text-xs font-medium shadow-sm hover:bg-destructive/90 transition-colors"
           >
-            <Unlock size={14} /> Logout
+            <Unlock size={13} /> Logout Admin
           </button>
-        ) : (
-          <button
-            onClick={() => { setIsOpen(!isOpen); setError(""); }}
-            className={`p-3 rounded-full border shadow-md transition-all duration-300 backdrop-blur-md
-              ${isOpen
-                ? "opacity-100 text-primary bg-primary/10 border-primary/30"
-                : "opacity-50 hover:opacity-100 text-muted-foreground bg-muted/50 border-border/50 hover:text-primary"
-              }`}
-            title="Global Site Unlock"
-          >
-            <Lock size={16} />
-          </button>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Login Popup */}
+      {/* Login Popup (triggered via /admin or Ctrl+L) */}
       <AnimatePresence>
         {isOpen && !isAdmin && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 15 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 15 }}
-            transition={{ type: "spring", damping: 25, stiffness: 350 }}
-            className="fixed bottom-20 left-6 sm:bottom-24 sm:left-10 z-[60] w-[260px] p-4 bg-background border border-border/50 rounded-2xl shadow-2xl glass-card"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="fixed bottom-6 left-6 z-[60] w-[280px] p-4 bg-card border border-border rounded-lg shadow-xl"
           >
             <div className="flex items-center gap-2 mb-1 text-foreground font-heading font-medium text-sm">
               <Key size={14} className="text-primary" /> Site Unlock

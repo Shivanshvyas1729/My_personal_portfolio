@@ -1,6 +1,25 @@
 # 🚀 Shivansh Portfolio — Unified CMS Matrix
 
-A production-grade, fully autonomous **React + Vite portfolio** backed by a **Unified Matrix CMS** running on both **Vercel** and **Netlify**. This system features an environment-aware synchronization layer that manages local and cloud deployments with full audit logging.
+A production-grade, fully autonomous **React + Vite portfolio** backed by a **Unified Matrix CMS** and **Server-Side RAG Assistant** deployed on **Vercel**. This system features an environment-aware synchronization layer that manages local filesystem edits and GitHub cloud commits with cryptographic HMAC session security and full audit logging.
+
+## ✨ Installed Frontend & UI Skills
+
+Configured in [`.agent/skills/`](./.agent/skills/) (plus the **Modern Web Guidance** Antigravity plugin):
+
+- `ui-ux-pro-max` — UI/UX design intelligence (styles, palettes, font pairings, charts, and stack patterns)
+- `ui-skills-root` — UI Skills CLI router (`npx ui-skills`)
+- `frontend-design` — Distinctive, production-grade frontend design
+- `baseline-ui` — UI spacing, hierarchy, typography, and layout polish
+- `web-design-guidelines` — Web Interface Guidelines design and UX audits
+- `vercel-react-best-practices` — React performance, rendering, and bundle optimization
+- `vercel-composition-patterns` — Scalable React component composition patterns
+- `shadcn` — Project-aware shadcn/ui component management and styling
+- `threejs-react-three-fiber` — React Three Fiber and drei 3D scenes and performance
+- `fixing-accessibility` — ARIA, keyboard navigation, focus, contrast, and forms
+- `fixing-motion-performance` — Compositor-friendly animations and scroll motion performance
+- `fix-layout-shift` — Layout shift (CLS) auditing and fixes
+- `fixing-metadata` — SEO metadata, Open Graph, Twitter cards, and JSON-LD
+- `modern-web-guidance` — Up-to-date modern web platform best practices *(Antigravity plugin)*
 
 ---
 
@@ -27,7 +46,7 @@ A production-grade, fully autonomous **React + Vite portfolio** backed by a **Un
 | **Styling** | Tailwind CSS, Framer Motion | Design system and micro-animations |
 | **3D Engine** | Three.js, React Three Fiber | Tech Ecosystem & Synapse Hub visualizations |
 | **CMS** | Unified Matrix (Custom) | Platform-agnostic content management |
-| **Backend** | Vercel/Netlify Functions | Serverless API routes for Git sync & Auth |
+| **Backend** | Vercel Serverless Functions | Serverless API routes for RAG, Resumes, Git sync & Auth |
 | **Database** | YAML (Local FS / GitHub) | Version-controlled, human-readable data |
 | **Forms** | React Hook Form, Zod | Validation and dynamic schema management |
 
@@ -106,11 +125,13 @@ This project uses environment variables to securely handle API keys and password
    ```bash
    cp .env.example .env
    ```
-2. Open `.env` and fill in the required values:
-   - `GITHUB_TOKEN`: Required for the CMS to sync directly with GitHub in production mode.
-   - `ADMIN_PASSWORD`: The single unified master password used for all admin, CMS, blog, and protected route access.
-   - `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAIL_API_KEY`: Keys for the contact form functionality.
-   - `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`: Required for the drag-and-drop CMS uploader to securely store media in the cloud.
+2. Open `.env` and fill in the required server-only and frontend upload values:
+   - `GITHUB_TOKEN`: Required for the CMS & Resume RAG index to sync directly with GitHub in production mode.
+   - `ADMIN_PASSWORD_HASH` (recommended, `scrypt:<salt>:<hex>` or `sha256:<hex>`) or `ADMIN_PASSWORD`: Master credential verified server-side via `crypto.timingSafeEqual` for admin, CMS, resume, and blog access.
+   - `AUTH_SECRET`: Dedicated random secret (64-char hex) used to sign & verify HMAC-SHA256 admin session tokens.
+   - `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL`: Server-only AI keys for `/api/chat` RAG responses and `/api/resumes` embeddings (no `VITE_` prefix — never exposed to browser JS).
+   - `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAIL_API_KEY`: Server-side keys used by `/api/contact` for contact form delivery.
+   - `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`: Public unsigned upload settings for the CMS media uploader.
 
 ### 4️⃣ Running the Project
 
@@ -120,9 +141,7 @@ Once dependencies are installed and the `.env` file is configured, you can start
 # Start development server
 npm run dev
 ```
-Open your browser and navigate to **[http://localhost:5173](http://localhost:5173)**or   ➜  Local:   http://localhost:8080/
-  ➜  Network: http://192.168.56.1:8080/
-  ➜  Network: http://10.87.108.146:8080/.
+Open your browser and navigate to **`http://localhost:8080/`** (or the next available port Vite prints if `8080` is busy).
 
 **Production Build:**
 If you want to test the production build locally:
@@ -137,7 +156,7 @@ npm run preview
 > **Pro-Tip**: If you encounter any of the issues below, don't waste time manual debugging. Simply copy the error message and ask **Antigravity** to "Fix this error" or "Debug my environment"—it will handle the rest!
 
 - **Node version mismatch:** If you encounter `npm install` errors, ensure you are using Node 18+. Run `node -v` to verify.
-- **Port already in use:** Vite uses port `5173` by default. If taken, it will automatically use the next available port (e.g., `5174`).
+- **Port already in use:** Vite uses port `8080` by default. If taken, it will automatically use the next available port (e.g., `8081`).
 - **Missing environment variables:** If CMS features or contact forms fail, double-check that your `.env` contains all keys from `.env.example`.
 - **Corrupted dependencies:** If the app behaves weirdly or fails to start, try resetting `node_modules`:
   ```bash
@@ -214,7 +233,7 @@ GITHUB_TOKEN=your_github_token
 
 - **For pushing code:** You can use this token as your password when using `git remote` operations over HTTPS.
 - **GitHub CLI:** Authenticate via `gh auth login` and provide your token when prompted.
-- **Revoking/Regenerating:** If your token is ever compromised, immediately return to the Developer Settings page, click **Delete** next to the token, and generate a new one. Update your `.env` and Vercel/Netlify environment variables with the new token.
+- **Revoking/Regenerating:** If your token is ever compromised, immediately return to the Developer Settings page, click **Delete** next to the token, and generate a new one. Update your `.env` and Vercel environment variables with the new token.
 
 ---
 
@@ -372,28 +391,8 @@ To ensure both you and the sender receive emails correctly:
 
 With the variables set, EmailJS handles the submission securely from the frontend:
 
-```javascript
-import emailjs from '@emailjs/browser';
-
-const sendEmail = async (formData) => {
-  try {
-    await emailjs.send(
-      import.meta.env.VITE_EMAILJS_SERVICE_ID,
-      import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
-      {
-        name: formData.name,
-        email: formData.email,
-        message: formData.message,
-        time: new Date().toLocaleString(),
-      },
-      import.meta.env.VITE_EMAIL_API_KEY
-    );
-    console.log("Email sent successfully!");
-  } catch (error) {
-    console.error("Failed to send email:", error);
-  }
-};
-```
+### 5. Serverless Contact Delivery (`/api/contact`)
+Contact submissions are sent from the frontend to your server route `/api/contact`, which posts directly to EmailJS using your server-only `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, and `EMAIL_API_KEY` environment variables—no EmailJS secrets are hardcoded or bundled into browser JS.
 
 ### 6. Security Best Practices
 
@@ -427,10 +426,11 @@ The CMS Left Sidebar Navigation has been architected for extreme responsiveness:
 * **Render Isolation**: Utilizing React memoized functional components (`ModuleNavigation`, `SectionGroupAccordion`, and `MobileSectionSelector`) to completely prevent sidebar rendering cycles on character inputs inside the editor workspace.
 * **Layout Optimization**: Accordion items default to collapsed (closed) on mount to minimize active DOM size. Closed sections are completely unmounted rather than hidden, eliminating browser layout overlaps and transition lag.
 
-### 🛡️ Robust Role-Based Authentication & Mismatch Protections
-To guarantee complete platform compatibility for forks, the backend authentication layer inside [auth.ts](file:///c:/Users/DELL/Desktop/my_portfolio/shivansh-ai-forge/api/auth.ts) operates under a zero-lockout protocol:
-- **Optional Admin Username Validation:** If a user forks the website and configures both `ADMIN_USERNAME` and `ADMIN_PASSWORD` in their environment variables, password-only requests submitted via the unlock modal will *still* successfully log in, preventing accidental lockouts due to missing fields.
-- **Environment Variable Trimming:** Automatic trimming of carriage returns (`\r`) and leading/trailing whitespace across the `ADMIN_PASSWORD` and `ADMIN_USERNAME` variables to eliminate platform-specific parsing issues.
+### 🛡️ Cryptographic Password Verification & HMAC Session Auth
+Authentication inside [auth.ts](file:///c:/Users/DELL/Desktop/my_portfolio/shivansh-ai-forge/api/auth.ts) and [security.ts](file:///c:/Users/DELL/Desktop/my_portfolio/shivansh-ai-forge/api/_lib/security.ts) keeps credentials strictly server-side:
+- **Hashed Verification (`crypto.timingSafeEqual`):** Supports `ADMIN_PASSWORD_HASH` (`scrypt:<salt>:<hex>` or `sha256:<hex>`) and hashes `ADMIN_PASSWORD` via `SHA-256` before constant-time comparison. Passwords are never bundled into browser JS or stored in `sessionStorage`.
+- **Signed Session Tokens:** Returns an `HMAC-SHA256` signed token (`base64url(payload).hex(sig)`) signed with `AUTH_SECRET`, stored as `adminAuthToken` in `sessionStorage` and verified via `Authorization: Bearer <token>` on `/api/cms-save`, `/api/resumes`, `/api/save-blog`, and `/api/delete-blog`.
+- **Optional Admin Username Validation & Trimming:** Password-only login remains compatible when `ADMIN_USERNAME` is configured, with automatic whitespace/CRLF trimming across env vars.
 
 ### 🛡️ Real-Time Code Validation & Advanced Audit Logging
 To facilitate quick debugging and ensure data integrity:
@@ -450,22 +450,20 @@ The drag-and-drop media framework inside the dashboard uses a seamless, zero-bac
 
 ```
 📦 shivansh-ai-forge
-┣ 📂 api/                          # Platform-agnostic serverless API routes
-┃ ┣ 📜 cms-load.ts                 → Fetches YAML (Local FS or GitHub)
-┃ ┣ 📜 cms-save.ts                 → Persists YAML (Filesystem rename or Git Commit)
-┃ ┣ 📜 cms-history.ts              → Retrieves Git commit logs
-┃ ┣ 📜 auth.ts                     → Role-based session management
+┣ 📂 api/                          # Vercel serverless API routes & core helpers
+┃ ┣ 📂 _lib/                       → security.ts (scrypt/HMAC), config.ts, cms-core.ts, blog-core.ts
+┃ ┣ 📜 auth.ts                     → Hashed password login & HMAC session issuance
+┃ ┣ 📜 chat.ts                     → Server-side RAG assistant (/api/chat)
+┃ ┣ 📜 resumes.ts                  → Automated resume chunking, embeddings & deletion
+┃ ┣ 📜 cms-load.ts / cms-save.ts   → YAML read/write (Local FS or GitHub commit)
+┃ ┗ 📜 cms-history.ts              → Git commit history lookup
 ┣ 📂 src/
-┃ ┣ 📂 components/
-┃ ┃ ┗ 📂 cms/                      → The Unified Admin Dashboard & Schema forms
-┃ ┣ 📂 data/
-┃ ┃ ┣ 📜 portfolio.yaml            → Core portfolio content
-┃ ┃ ┗ 📜 projects.yaml             → Project entries
-┃ ┣ 📂 context/
-┃ ┃ ┗ 📜 CMSContext.tsx            → Central state: Environment, Mode, and Audit Logs
-┃ ┣ 📂 lib/
-┃ ┃ ┣ 📜 cms-core.ts               → The "Backend Core": Logic for safe file writes & Git sync
-┃ ┃ ┗ 📜 logger.ts                 → Stateful Audit Logger with subscription support
+┃ ┣ 📂 components/cms/             → Unified Admin Dashboard, ResumesRagAdmin & Schema forms
+┃ ┣ 📂 data/                       → portfolio.yaml, projects.yaml, blog.yaml, knowledge/resumes_index.json
+┃ ┣ 📂 context/CMSContext.tsx      → Central state, preview buffer, undo/redo & Audit Logs
+┃ ┗ 📂 config/env.ts               → Strictly allowlisted public frontend env lookup
+┣ 📂 docs/                         → system-behavior.md architecture reference
+┗ 📂 scripts/                      → should-deploy.sh & seed-matrix.cjs
 ```
 
 ---
@@ -494,20 +492,34 @@ This project features a centralized, robust configuration architecture that mana
 
 ### 1️⃣ Environment Variables
 
-Create a `.env` file in the project root. Below are all required and optional parameters:
+Create a `.env` file in the project root (never commit it). Below are all required and optional parameters:
 
 | Variable | Description | Requirement | Example |
 | :--- | :--- | :--- | :--- |
-| **`ADMIN_PASSWORD`** | Unified master password for all admin/CMS/secret features | **Required** (Local & Prod) | `your_secure_password` |
-| **`GITHUB_TOKEN`** | Classic GitHub PAT (repo scope) for live CMS commits | **Required** (Production) | `github_pat_...` |
+| **`ADMIN_PASSWORD_HASH`** | Salted `scrypt:<salt>:<hex>` (or `sha256:<hex>`) admin password hash | **Recommended** (Local & Prod) | `scrypt:<salt>:<hex>` |
+| **`ADMIN_PASSWORD`** | Plaintext fallback password (used only when `ADMIN_PASSWORD_HASH` is unset) | **Required** if no hash | `your_secure_password` |
+| **`AUTH_SECRET`** | Random secret (64-char hex) for signing HMAC-SHA256 admin session tokens | **Required** (Production) | `<64-char-hex>` |
+| **`OPENAI_API_KEY`** | Server-only API key for `/api/chat` RAG & `/api/resumes` embeddings | **Required** (AI Chat/RAG) | `sk-...` |
+| **`OPENAI_MODEL`** | Default chat model used by `/api/chat` | Optional (Default: `gpt-4.1-nano`) | `gpt-4.1-nano` |
+| **`OPENAI_BASE_URL`** | OpenAI-compatible provider base URL | Optional (Default: OpenAI) | `https://api.openai.com/v1` |
+| **`GITHUB_TOKEN`** | Classic GitHub PAT (`repo` scope) for live CMS & resume index commits | **Required** (Production) | `github_pat_...` |
 | **`GITHUB_OWNER`** | Target GitHub account / organization | Optional (Auto-detected) | `Shivanshvyas1729` |
 | **`GITHUB_REPO`** | Target GitHub repository name | Optional (Auto-detected) | `My_personal_portfolio` |
 | **`GITHUB_BRANCH`** | Target Git branch for CMS updates | Optional (Default: `main`) | `main` |
-| **`EMAILJS_SERVICE_ID`** | Service ID from the EmailJS dashboard | Optional (Contact Form) | `service_...` |
-| **`EMAILJS_TEMPLATE_ID`** | Template ID for contact form submissions | Optional (Contact Form) | `template_...` |
-| **`EMAIL_API_KEY`** | Public Key from EmailJS API Keys tab | Optional (Contact Form) | `your_public_key` |
-| **`CLOUDINARY_CLOUD_NAME`** | Cloudinary Cloud Name for media pipeline | Optional (Media Uploads) | `your_cloud_name` |
-| **`CLOUDINARY_UPLOAD_PRESET`**| Unsigned Upload Preset for frontend uploader | Optional (Media Uploads) | `your_preset` |
+| **`EMAILJS_SERVICE_ID`** | Service ID used by `/api/contact` | Optional (Contact Form) | `service_...` |
+| **`EMAILJS_TEMPLATE_ID`** | Template ID used by `/api/contact` | Optional (Contact Form) | `template_...` |
+| **`EMAIL_API_KEY`** | Public Key used by `/api/contact` | Optional (Contact Form) | `your_public_key` |
+| **`VITE_CLOUDINARY_CLOUD_NAME`** | Cloudinary Cloud Name for frontend media uploads | Optional (Media Uploads) | `your_cloud_name` |
+| **`VITE_CLOUDINARY_UPLOAD_PRESET`** | Unsigned Upload Preset for frontend media uploads | Optional (Media Uploads) | `your_preset` |
+
+Generate `ADMIN_PASSWORD_HASH` and `AUTH_SECRET` locally with Node.js:
+```bash
+# Generate salted scrypt password hash:
+node -e "const c=require('crypto'),s=c.randomBytes(16).toString('hex');console.log('scrypt:'+s+':'+c.scryptSync('YOUR_PASSWORD',s,64).toString('hex'))"
+
+# Generate 64-char hex AUTH_SECRET:
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
 
 ---
 
@@ -536,7 +548,7 @@ github:
 To eliminate hardcoded values and failure points, configuration is dynamically resolved using a 4-tier hierarchy:
 1. **Tier 1 (.env)**: Reads directly from `.env` or system process environments.
 2. **Tier 2 (Project YAML files)**: Searches the project root directory for configuration files (e.g. `config.yaml`).
-3. **Tier 3 (Deployment Platforms)**: Inspects platform-specific system variables (`VERCEL_GIT_REPO_OWNER`/`VERCEL_GIT_REPO_SLUG` on Vercel, and `REPOSITORY_URL` on Netlify) to dynamically configure itself without user input.
+3. **Tier 3 (Vercel Platform Variables)**: Inspects `VERCEL_GIT_REPO_OWNER` and `VERCEL_GIT_REPO_SLUG` automatically when deployed on Vercel.
 4. **Tier 4 (Git Metadata)**: Performs local git resolution (`git remote get-url origin`) as a final fallback.
 
 ---
@@ -567,24 +579,16 @@ To start developing locally:
 
 ---
 
-### 5️⃣ Production Deployments & Setup
-
-#### Vercel Setup (Recommended)
+### 5️⃣ Vercel Production Deployment
 1. Import your repository into **Vercel**.
 2. Under **Project Settings** ➜ **Environment Variables**, configure:
-   - `ADMIN_PASSWORD` (Required)
-   - `GITHUB_TOKEN` (Required)
-   - *System environment variables are auto-exposed, so owner/repo auto-detection will execute immediately.*
+   - `ADMIN_PASSWORD_HASH` (or `ADMIN_PASSWORD`) — **Required**
+   - `AUTH_SECRET` — **Required** (64-char random hex)
+   - `OPENAI_API_KEY` (plus optional `OPENAI_MODEL`, `OPENAI_BASE_URL`) — **Required** for `/api/chat` RAG & `/api/resumes`
+   - `GITHUB_TOKEN` — **Required** for live CMS/resume commits
+   - `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET` — Optional media uploads
+   - *Make sure `VITE_OPENAI_API_KEY` and `VITE_ADMIN_PASSWORD` are removed from Vercel Env Vars so Vite never embeds secrets into client assets.*
 3. Set the **Build Command** to `npm run build` and **Output Directory** to `dist`.
-4. Deploy!
-
-#### Netlify Setup
-1. Import your repository into **Netlify**.
-2. Under **Site Configuration** ➜ **Environment Variables**, configure:
-   - `ADMIN_PASSWORD` (Required)
-   - `GITHUB_TOKEN` (Required)
-   - *Netlify's REPOSITORY_URL is automatically read, so owner/repo auto-detection will execute immediately.*
-3. Set the **Build Command** to `npm run build` and **Publish Directory** to `dist`.
 4. Deploy!
 
 ---
@@ -593,8 +597,8 @@ To start developing locally:
 
 Once deployed, you can verify your configuration:
 1. Visit your live site (e.g. `https://yourdomain.com`).
-2. Press **`Ctrl + L`** or click the lock icon at the bottom-left corner of the screen.
-3. Enter the `ADMIN_PASSWORD` you configured in your environment.
+2. Navigate to **`/admin`** or press **`Ctrl + L`** to open the login modal.
+3. Enter your admin password (verified server-side against `ADMIN_PASSWORD_HASH` / `ADMIN_PASSWORD`).
 4. The dashboard will mount and display your dynamic sync status (e.g. `☁️ GitHub Cloud`) and repository details at the top right, proving the dynamic resolution works!
 
 ---
