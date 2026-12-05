@@ -242,10 +242,7 @@ services:
 
 # region RESUME
 resume:
-  url: "https://drive.google.com/drive/u/0/folders/1-SVpyMRfuh49XArIUNE7jZ_FjKAsctvP"
-  categories:
-    - name: AI Eng
-      url: https://drive.google.com/drive/u/0/folders/1-SVpyMRfuh49XArIUNE7jZ_FjKAsctvP
-      visible: true
+  url: ""
+  categories: []
 
 # endregion
