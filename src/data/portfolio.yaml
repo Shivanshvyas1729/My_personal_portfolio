@@ -242,7 +242,10 @@ services:
 
 # region RESUME
 resume:
-  url: ""
-  categories: []
+  url: "https://drive.google.com/file/d/1LAb7qi7HABGXJCK47rMIF4hp6YMyVoRZ/view?usp=sharing"
+  categories:
+    - name: AI Engineer
+      url: https://drive.google.com/file/d/1LAb7qi7HABGXJCK47rMIF4hp6YMyVoRZ/view?usp=sharing
+      visible: true
 
 # endregion
