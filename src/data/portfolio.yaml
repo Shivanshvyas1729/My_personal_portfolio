@@ -246,6 +246,6 @@ resume:
   categories:
     - name: Data Science
       url: https://shorturl.at/rlKAY
-      visible: true
+      visible: false
 
 # endregion
