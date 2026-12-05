@@ -242,10 +242,7 @@ services:
 
 # region RESUME
 resume:
-  url: "https://shorturl.at/rlKAY"
-  categories:
-    - name: Data Science
-      url: https://shorturl.at/rlKAY
-      visible: true
+  url: ""
+  categories: []
 
 # endregion
