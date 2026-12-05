@@ -242,11 +242,8 @@ services:
 
 # region RESUME
 resume:
-  url: "https://shorturl.at/rlKAY"
+  url: "https://drive.google.com/drive/u/0/folders/1-SVpyMRfuh49XArIUNE7jZ_FjKAsctvP"
   categories:
-    - name: Data Science
-      url: https://shorturl.at/rlKAY
-      visible: true
     - name: AI Eng
       url: https://drive.google.com/drive/u/0/folders/1-SVpyMRfuh49XArIUNE7jZ_FjKAsctvP
       visible: true
