@@ -8,7 +8,13 @@ import {
   verifyAdminRequest,
 } from "../../api/_lib/security";
 import { resolveLlmProvider } from "../../api/_lib/config";
-import { buildUpdatedEnvContent, hashPasswordScrypt } from "../../scripts/setup-env.mjs";
+import {
+  buildUpdatedEnvContent,
+  hashPasswordScrypt,
+  resolveSetCommand,
+  autoHashPlaintextPassword,
+  parseEnvFile,
+} from "../../scripts/setup-env.mjs";
 
 describe("Server Security & Hashing", () => {
   const originalEnv = { ...process.env };
@@ -100,5 +106,37 @@ describe("Server Security & Hashing", () => {
     expect(updated).toContain("AI_API_KEY=gsk_newkey");
     expect(updated).not.toContain("AI_BASE_URL=");
     expect(updated).not.toContain("ADMIN_PASSWORD=");
+  });
+
+  it("ignores placeholder ADMIN_PASSWORD_HASH and placeholder AUTH_SECRET when plaintext ADMIN_PASSWORD is set", () => {
+    process.env.ADMIN_PASSWORD_HASH = "scrypt:<16-byte-salt-hex>:<64-byte-derived-hex>";
+    process.env.ADMIN_PASSWORD = "mansi";
+    process.env.AUTH_SECRET = "your_random_64_char_hex_secret";
+
+    expect(verifyAdminPassword("mansi")).toBe(true);
+    expect(verifyAdminPassword("wrong")).toBe(false);
+
+    const token = signAuthToken("admin", 60_000);
+    expect(verifyAuthToken(token)).toEqual({ valid: true, role: "admin" });
+  });
+
+  it("supports AWS CLI-style `set password` auto-hashing and `hash` migration", () => {
+    const map = parseEnvFile("ADMIN_PASSWORD=mansi\n");
+    const autoUpdates: Record<string, string> = {};
+    const autoRemove: string[] = [];
+    expect(autoHashPlaintextPassword(map, autoUpdates, autoRemove)).toBe(true);
+    expect(autoUpdates.ADMIN_PASSWORD_HASH).toMatch(/^scrypt:[a-f0-9]+:[a-f0-9]+$/);
+    expect(autoRemove).toContain("ADMIN_PASSWORD");
+
+    process.env.ADMIN_PASSWORD_HASH = autoUpdates.ADMIN_PASSWORD_HASH;
+    delete process.env.ADMIN_PASSWORD;
+    expect(verifyAdminPassword("mansi")).toBe(true);
+
+    const setRes = resolveSetCommand(parseEnvFile(""), "password", "NewPass!42");
+    expect(setRes.canonicalKey).toBe("ADMIN_PASSWORD_HASH");
+    expect(setRes.updates.ADMIN_PASSWORD_HASH).toMatch(/^scrypt:/);
+    expect(setRes.removeKeys).toContain("ADMIN_PASSWORD");
+    process.env.ADMIN_PASSWORD_HASH = setRes.updates.ADMIN_PASSWORD_HASH;
+    expect(verifyAdminPassword("NewPass!42")).toBe(true);
   });
 });

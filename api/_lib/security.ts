@@ -5,8 +5,28 @@ function sha256Buffer(value: string): Buffer {
   return crypto.createHash("sha256").update(value, "utf8").digest();
 }
 
+const AUTH_SECRET_PLACEHOLDERS = new Set([
+  "your_random_64_char_hex_secret",
+  "changeme",
+  "replace_me",
+]);
+
+function isValidExplicitSecret(value: string | undefined): value is string {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (!trimmed || AUTH_SECRET_PLACEHOLDERS.has(trimmed.toLowerCase())) return false;
+  if (trimmed.includes("<") && trimmed.includes(">")) return false;
+  return true;
+}
+
+function isPlaceholderHash(value: string): boolean {
+  const trimmed = value.trim();
+  return !trimmed || (trimmed.includes("<") && trimmed.includes(">"));
+}
+
 function getHmacSecret(): Buffer {
-  const explicit = getAuthSecret();
+  const rawExplicit = getAuthSecret();
+  const explicit = isValidExplicitSecret(rawExplicit) ? rawExplicit : undefined;
   const seed =
     explicit ||
     `${getAdminPassword() || ""}:${getGithubToken() || ""}:${getAdminPasswordHash() || ""}:shivansh-cms-hmac-v1`;
@@ -21,7 +41,7 @@ export function verifyAdminPassword(candidate: string | undefined): boolean {
   if (!candidate || typeof candidate !== "string") return false;
 
   const storedHash = getAdminPasswordHash();
-  if (storedHash) {
+  if (storedHash && !isPlaceholderHash(storedHash)) {
     if (storedHash.startsWith("scrypt:")) {
       const parts = storedHash.split(":");
       if (parts.length !== 3) return false;

@@ -121,15 +121,20 @@ npm install
 
 This project uses environment variables to handle AI keys, GitHub CMS commits, and hashed admin credentials. **Secrets should NEVER be committed to version control.**
 
-#### Option A: Interactive Terminal Setup *(Recommended)*
-Run the built-in CLI setup wizard to create or update `.env`, hash `ADMIN_PASSWORD_HASH` (`scrypt`), generate `AUTH_SECRET`, and configure `AI_API_KEY` / `AI_MODEL`:
+#### Option A: Interactive Terminal Setup *(AWS CLI-style, Recommended)*
+Run the built-in CLI (`npm run setup`) to walk through settings sequentially like `aws configure`, auto-hash `ADMIN_PASSWORD_HASH` (`scrypt`), and configure `AI_API_KEY` / `AI_MODEL` / GitHub CMS:
 ```bash
 npm run setup
 ```
-Or pass flags directly:
+Or update individual settings in one line (plain passwords are **auto-hashed** into `ADMIN_PASSWORD_HASH`):
 ```bash
-npm run setup -- --ai-key "gsk_..." --ai-model "llama-3.1-8b-instant" --admin-password "YourPassword" --clear-base-url
+npm run setup -- set password "YourPassword"
+npm run setup -- set ai-key "gsk_..."
+npm run setup -- set ai-model "llama-3.1-8b-instant"
+npm run setup -- set ai-base-url clear
+npm run setup -- list
 ```
+If you typed a plaintext `ADMIN_PASSWORD=...` directly into `.env`, run `npm run setup -- hash` anytime to convert it into `ADMIN_PASSWORD_HASH` automatically.
 
 #### Option B: Manual Setup
 1. Copy the example environment file:
