@@ -269,9 +269,19 @@ interface ProjectsAdminProps {
   onSave: (data?: Project[]) => Promise<{ success: boolean; error?: string } | undefined>;
   isLoading: boolean;
   mode: "local" | "github" | "unknown";
+  quickEditId?: number | null;
+  onClearQuickEdit?: () => void;
 }
 
-export const ProjectsAdmin: React.FC<ProjectsAdminProps> = ({ projects, onChange, onSave, isLoading, mode }) => {
+export const ProjectsAdmin: React.FC<ProjectsAdminProps> = ({
+  projects,
+  onChange,
+  onSave,
+  isLoading,
+  mode,
+  quickEditId,
+  onClearQuickEdit,
+}) => {
   const { liveData } = useCMSState();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [addingNew, setAddingNew] = useState(false);
@@ -394,6 +404,17 @@ export const ProjectsAdmin: React.FC<ProjectsAdminProps> = ({ projects, onChange
     setEditingId(project.id);
     lastLoggedValueRef.current = "";
   };
+
+  useEffect(() => {
+    if (quickEditId === undefined || quickEditId === null) return;
+    const match = projects.find((p) => p.id === quickEditId);
+    if (match) {
+      setTempProject({ ...match });
+      setEditingId(match.id);
+      lastLoggedValueRef.current = "";
+    }
+    onClearQuickEdit?.();
+  }, [quickEditId, projects, onClearQuickEdit]);
 
   const handleAddNew = () => {
     // Determine highest ID

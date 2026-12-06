@@ -21,6 +21,8 @@ interface BlogsAdminProps {
   onSave: (data?: any[]) => Promise<{ success: boolean; error?: string } | undefined>;
   isLoading: boolean;
   mode: "local" | "github" | "unknown";
+  quickEditId?: number | null;
+  onClearQuickEdit?: () => void;
 }
 
 // ─── Dedicated Blog Post Form ────────────────────────────────────────────────
@@ -424,7 +426,15 @@ const BlogPostForm: React.FC<{ blog: any; onChange: (b: any) => void; allBlogs: 
 };
 
 // ─── Main BlogsAdmin component ────────────────────────────────────────────────
-export const BlogsAdmin: React.FC<BlogsAdminProps> = ({ blogs, onChange, onSave, isLoading, mode }) => {
+export const BlogsAdmin: React.FC<BlogsAdminProps> = ({
+  blogs,
+  onChange,
+  onSave,
+  isLoading,
+  mode,
+  quickEditId,
+  onClearQuickEdit,
+}) => {
   const { liveData } = useCMSState();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [addingNew, setAddingNew] = useState(false);
@@ -451,6 +461,16 @@ export const BlogsAdmin: React.FC<BlogsAdminProps> = ({ blogs, onChange, onSave,
     setTempBlog({ ...blog });
     setEditingId(blog.id);
   };
+
+  React.useEffect(() => {
+    if (quickEditId === undefined || quickEditId === null) return;
+    const match = blogs.find((b) => b.id === quickEditId);
+    if (match) {
+      setTempBlog({ ...match });
+      setEditingId(match.id);
+    }
+    onClearQuickEdit?.();
+  }, [quickEditId, blogs, onClearQuickEdit]);
 
   const handleAddNew = () => {
     const highestId = blogs.reduce((max, b) => (b.id || 0) > max ? b.id : max, 0);

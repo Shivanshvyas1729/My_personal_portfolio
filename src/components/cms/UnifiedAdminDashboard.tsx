@@ -15,7 +15,14 @@ import { ResumesRagAdmin } from './ResumesRagAdmin';
 import { PortfolioData, Project, DESIGN_STUDIO_DEFAULTS, THEME_PRESET_DEFAULTS, resolveEffectiveThemeSettings, type ThemePreset } from '@/data/portfolioData';
 import { DesignStudioPanel } from './DesignStudioPanel';
 import { ErrorBoundary } from './ErrorBoundary';
-import { ChevronDown, RefreshCw, AlertTriangle, ListRestart, ScrollText, Layout, User, Award, GraduationCap, RotateCcw, Save, Undo2, Github, BookOpen, SlidersHorizontal, Bot, Sparkles, Type, Search, Eye, X } from 'lucide-react';
+import { ChevronDown, RefreshCw, AlertTriangle, ListRestart, ScrollText, Layout, User, Award, GraduationCap, RotateCcw, Save, Undo2, Github, BookOpen, SlidersHorizontal, Bot, Sparkles, Type, Search, Eye, X, HeartPulse, Archive, Layers } from 'lucide-react';
+import {
+  computePendingDiffs,
+  PendingChangesDrawer,
+  ViewportToggleBar,
+  PortfolioBackupAndStarterPanel,
+  PortfolioHealthCheckPanel,
+} from './CrmMatrixUpgrades';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import IntroTransition from '@/components/portfolio/IntroTransition';
@@ -680,6 +687,7 @@ interface SiteAppearancePreviewCardProps {
 }
 
 const SiteAppearancePreviewCard: React.FC<SiteAppearancePreviewCardProps> = ({ settings, isDark }) => {
+  const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
   const theme = getAppearancePreviewTheme(settings, isDark);
 
   const heroLayout = settings?.heroLayout || DESIGN_STUDIO_DEFAULTS.heroLayout;
@@ -706,11 +714,16 @@ const SiteAppearancePreviewCard: React.FC<SiteAppearancePreviewCardProps> = ({ s
             {theme.presetLabel}
           </span>
         </div>
-        <span className="text-[10px] font-mono text-muted-foreground shrink-0">{theme.modeLabel}</span>
+        <div className="flex items-center gap-2 shrink-0">
+          <ViewportToggleBar viewport={previewViewport} onChange={setPreviewViewport} />
+          <span className="text-[10px] font-mono text-muted-foreground hidden xl:inline">{theme.modeLabel}</span>
+        </div>
       </div>
 
       <div
-        className="p-3.5 space-y-2.5"
+        className={`p-3.5 space-y-2.5 mx-auto transition-all duration-200 ${
+          previewViewport === 'mobile' ? 'max-w-[235px] my-2 rounded-xl border border-border/80 shadow-md' : 'w-full'
+        }`}
         style={{
           backgroundColor: theme.surfaceBg,
           backgroundImage: theme.surfacePattern,
@@ -1136,13 +1149,19 @@ export const UnifiedAdminDashboard = () => {
     settings_sync: false,
     settings_effects: false,
     settings_chatbot: false,
-    settings_aesthetics: false
+    settings_aesthetics: false,
+    settings_backup: false,
+    settings_health: false,
   });
 
   const [isMobile, setIsMobile] = useState(false);
   const [showQuickJump, setShowQuickJump] = useState(false);
   const [quickJumpQuery, setQuickJumpQuery] = useState('');
+  const [quickJumpIndex, setQuickJumpIndex] = useState(0);
   const [showMobilePreviewSheet, setShowMobilePreviewSheet] = useState(false);
+  const [showDiffDrawer, setShowDiffDrawer] = useState(false);
+  const [quickProjectEditId, setQuickProjectEditId] = useState<number | null>(null);
+  const [quickBlogEditId, setQuickBlogEditId] = useState<number | null>(null);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -1194,16 +1213,47 @@ export const UnifiedAdminDashboard = () => {
       { id: 'set-behavior', label: 'Behavior & Smooth Scrolling', group: 'Settings Panel', keywords: 'lenis smooth scroll performance', action: () => { setActiveTab('settings'); setOpenGroups((p) => ({ ...p, settings_effects: true })); } },
       { id: 'set-chatbot', label: 'Chatbot & RAG Token Settings', group: 'Settings Panel', keywords: 'chatbot model max tokens url mode', action: () => { setActiveTab('settings'); setOpenGroups((p) => ({ ...p, settings_chatbot: true })); } },
       { id: 'set-aesthetics', label: 'Appearance & Typography', group: 'Settings Panel', keywords: 'accent color font family typography reset', action: () => { setActiveTab('settings'); setOpenGroups((p) => ({ ...p, settings_aesthetics: true })); } },
+      { id: 'set-backup', label: 'Backup & Buyer Starter Reset', group: 'Settings Panel', keywords: 'backup export import wipe reset starter', action: () => { setActiveTab('settings'); setOpenGroups((p) => ({ ...p, settings_backup: true })); } },
+      { id: 'set-health', label: 'Portfolio Health & Server Audit', group: 'Settings Panel', keywords: 'health audit status cloudinary github rag', action: () => { setActiveTab('settings'); setOpenGroups((p) => ({ ...p, settings_health: true })); } },
+      { id: 'act-diff', label: 'Review Pending Changes & Save All', group: 'Actions', keywords: 'diff save all changes uncommitted', action: () => setShowDiffDrawer(true) },
     ];
+
+    const projectItems = (previewData.projects || []).map((proj) => ({
+      id: `proj-${proj.id}`,
+      label: proj.title || `Project #${proj.id}`,
+      group: 'Project',
+      keywords: `project ${(proj.tech || []).join(' ')} ${proj.domain || ''}`.toLowerCase(),
+      action: () => {
+        setActiveTab('projects');
+        setQuickProjectEditId(proj.id);
+      },
+    }));
+
+    const blogItems = (previewData.blog || []).map((post: { id: number; title?: string; category?: string; slug?: string }) => ({
+      id: `blog-${post.id}`,
+      label: post.title || `Blog #${post.id}`,
+      group: 'Blog Post',
+      keywords: `blog ${post.category || ''} ${post.slug || ''}`.toLowerCase(),
+      action: () => {
+        setActiveTab('blog');
+        setQuickBlogEditId(post.id);
+      },
+    }));
+
+    const allItems = [...baseItems, ...projectItems, ...blogItems];
     const q = quickJumpQuery.trim().toLowerCase();
-    if (!q) return baseItems;
-    return baseItems.filter(
+    if (!q) return allItems;
+    return allItems.filter(
       (item) =>
         item.label.toLowerCase().includes(q) ||
         item.group.toLowerCase().includes(q) ||
         item.keywords.includes(q),
     );
-  }, [quickJumpQuery]);
+  }, [quickJumpQuery, previewData.projects, previewData.blog]);
+
+  useEffect(() => {
+    setQuickJumpIndex(0);
+  }, [quickJumpQuery, showQuickJump]);
 
   const toggleGroup = useCallback((groupId: string) => {
     setOpenGroups(prev => ({
@@ -1302,16 +1352,37 @@ export const UnifiedAdminDashboard = () => {
     return JSON.stringify(liveData.settings || {}) !== JSON.stringify(previewData.settings || {});
   }, [liveData.settings, previewData.settings]);
 
+  const pendingDiffs = useMemo(() => {
+    return computePendingDiffs(liveData, previewData);
+  }, [liveData, previewData]);
+
+  // Warn before closing tab when uncommitted edits exist in CRM buffer
+  useEffect(() => {
+    if (pendingDiffs.length === 0 || safeMode) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [pendingDiffs.length, safeMode]);
+
   // Sync statuses helper
   const syncStatus = useMemo(() => {
-    if (cmsMode === 'local' || forceLocalMode) {
+    if (forceLocalMode) {
+      return { icon: "💻", label: "Forced Local Disk", color: "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20" };
+    }
+    if (isLocalEnvironment && cmsMode === 'github') {
+      return { icon: "💻", label: "Local Dev (GitHub Target)", color: "bg-blue-500/10 text-blue-500 border border-blue-500/20" };
+    }
+    if (cmsMode === 'local') {
       return { icon: "💻", label: "Local Filesystem", color: "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20" };
     }
     if (cmsMode === 'github') {
       return { icon: "☁️", label: "GitHub Cloud", color: "bg-blue-500/10 text-blue-500 border border-blue-500/20" };
     }
     return { icon: "❓", label: "Sync Unknown", color: "bg-muted text-muted-foreground" };
-  }, [cmsMode, forceLocalMode]);
+  }, [cmsMode, forceLocalMode, isLocalEnvironment]);
 
   // Conflict handling
   const [conflictData, setConflictData] = useState<{
@@ -1379,7 +1450,12 @@ export const UnifiedAdminDashboard = () => {
     fetchHistory(file);
   }, [activeTab, historyFile]);
 
-  const saveContent = async (section: string, data: unknown, forceSha?: string): Promise<{ success: boolean; error?: string } | undefined> => {
+  const saveContent = async (
+    section: string,
+    data: unknown,
+    forceSha?: string,
+    options?: { skipRefresh?: boolean }
+  ): Promise<{ success: boolean; error?: string } | undefined> => {
     setIsLoading(true);
     setErrorMsg("");
     setConflictData(null);
@@ -1473,7 +1549,7 @@ export const UnifiedAdminDashboard = () => {
         toast.success(safeMode ? "Safe Mode simulation complete!" : "Changes saved successfully!");
 
         // Synchronize context data
-        if (!safeMode) {
+        if (!safeMode && !options?.skipRefresh) {
           await refreshData();
           sessionStorage.removeItem("cms-preview-data");
         }
@@ -1491,6 +1567,54 @@ export const UnifiedAdminDashboard = () => {
       setIsLoading(false);
     }
   };
+
+  const handleSaveAllModified = useCallback(async () => {
+    if (pendingDiffs.length === 0) return;
+    const queue = pendingDiffs.map((item) => ({
+      key: String(item.key),
+      payload: previewData[item.key],
+    }));
+
+    let successCount = 0;
+    for (let i = 0; i < queue.length; i++) {
+      const { key, payload } = queue[i];
+      const res = await saveContent(key, payload, undefined, { skipRefresh: true });
+      if (!res?.success) {
+        toast.error(`Stopped Save All at "${key}": ${res?.error || 'Failed'}`);
+        return;
+      }
+      successCount += 1;
+    }
+
+    if (!safeMode) {
+      sessionStorage.removeItem('cms-preview-data');
+      await refreshData();
+    }
+    toast.success(`Saved all ${successCount} modified section(s)!`);
+    setShowDiffDrawer(false);
+  }, [pendingDiffs, previewData, safeMode, refreshData]);
+
+  // Ctrl/Cmd + S shortcut inside open CRM Matrix workspace
+  useEffect(() => {
+    const onSaveShortcut = (e: KeyboardEvent) => {
+      if (isMinimized) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (isLoading) return;
+        if (activeTab === 'portfolio') {
+          void saveContent(localActiveSection, activeSectionData);
+        } else if (activeTab === 'projects') {
+          void saveContent('projects', previewData.projects || []);
+        } else if (activeTab === 'blog') {
+          void saveContent('blog', previewData.blog || []);
+        } else if (activeTab === 'settings') {
+          void saveContent('settings', previewData.settings || {});
+        }
+      }
+    };
+    window.addEventListener('keydown', onSaveShortcut);
+    return () => window.removeEventListener('keydown', onSaveShortcut);
+  }, [isMinimized, isLoading, activeTab, localActiveSection, activeSectionData, previewData.projects, previewData.blog, previewData.settings]);
 
   return (
     <DashboardPanel
@@ -1541,7 +1665,25 @@ export const UnifiedAdminDashboard = () => {
                 autoFocus
                 value={quickJumpQuery}
                 onChange={(e) => setQuickJumpQuery(e.target.value)}
-                placeholder="Jump to module, section, or setting..."
+                onKeyDown={(e) => {
+                  if (quickJumpTargets.length === 0) return;
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setQuickJumpIndex((prev) => (prev + 1) % quickJumpTargets.length);
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setQuickJumpIndex((prev) => (prev - 1 + quickJumpTargets.length) % quickJumpTargets.length);
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const picked = quickJumpTargets[quickJumpIndex] || quickJumpTargets[0];
+                    if (picked) {
+                      picked.action();
+                      setShowQuickJump(false);
+                      setQuickJumpQuery('');
+                    }
+                  }
+                }}
+                placeholder="Jump to module, project, blog post, or setting..."
                 className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
               <button
@@ -1553,22 +1695,25 @@ export const UnifiedAdminDashboard = () => {
                 <X size={13} />
               </button>
             </div>
-            <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
+            <div data-lenis-prevent="true" className="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
               {quickJumpTargets.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-6">No matching CRM destinations.</p>
               ) : (
-                quickJumpTargets.map((item) => (
+                quickJumpTargets.map((item, idx) => (
                   <button
                     key={item.id}
                     type="button"
+                    onMouseEnter={() => setQuickJumpIndex(idx)}
                     onClick={() => {
                       item.action();
                       setShowQuickJump(false);
                       setQuickJumpQuery('');
                     }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-secondary/70 transition-colors"
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left transition-colors ${
+                      idx === quickJumpIndex ? 'bg-primary/15 text-foreground' : 'hover:bg-secondary/70'
+                    }`}
                   >
-                    <span className="text-xs font-medium text-foreground">{item.label}</span>
+                    <span className="text-xs font-medium text-foreground truncate">{item.label}</span>
                     <span className="text-[10px] font-mono text-muted-foreground shrink-0">{item.group}</span>
                   </button>
                 ))
@@ -1577,6 +1722,18 @@ export const UnifiedAdminDashboard = () => {
           </div>
         </div>
       )}
+
+      <PendingChangesDrawer
+        open={showDiffDrawer && !isMinimized}
+        onClose={() => setShowDiffDrawer(false)}
+        diffs={pendingDiffs}
+        isSaving={isLoading}
+        onRevertSection={(sectionKey) => {
+          updatePreviewSection(String(sectionKey), liveData[sectionKey]);
+          toast.info(`Reverted uncommitted changes in ${String(sectionKey)}`);
+        }}
+        onSaveAll={handleSaveAllModified}
+      />
 
       {!isMinimized && (
         <div className={`flex flex-1 overflow-hidden relative ${isMobile ? 'flex-col' : 'flex-row'} w-full h-full`}>
@@ -1594,6 +1751,22 @@ export const UnifiedAdminDashboard = () => {
               </span>
               {!isMobile && <kbd className="text-[9px] px-1 py-0.2 rounded bg-muted">⌘K</kbd>}
             </button>
+            {pendingDiffs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowDiffDrawer(true)}
+                className={`${isMobile ? 'px-2.5 py-1.5 shrink-0' : 'w-full px-2.5 py-1.5 mb-1'} flex items-center justify-between gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-[11px] font-semibold text-amber-600 dark:text-amber-400 transition-colors`}
+                title="Review uncommitted diffs and save all sections"
+              >
+                <span className="inline-flex items-center gap-1.5 truncate">
+                  <Layers size={12} className="shrink-0" />
+                  {!isMobile ? 'Pending Diff' : 'Diff'}
+                </span>
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-[10px] font-mono">
+                  {pendingDiffs.length}
+                </span>
+              </button>
+            )}
             <ModuleNavigation
               activeTab={activeTab}
               setActiveTab={setActiveTab}
@@ -1710,6 +1883,8 @@ export const UnifiedAdminDashboard = () => {
                   isLoading={isLoading}
                   mode={(forceLocalMode || cmsMode === 'local') ? 'local' : 'github'}
                   onSave={(data) => saveContent('projects', data || previewData.projects || [])}
+                  quickEditId={quickProjectEditId}
+                  onClearQuickEdit={() => setQuickProjectEditId(null)}
                 />
               </div>
             )}
@@ -1722,6 +1897,8 @@ export const UnifiedAdminDashboard = () => {
                   isLoading={isLoading}
                   mode={(forceLocalMode || cmsMode === 'local') ? 'local' : 'github'}
                   onSave={(data) => saveContent('blog', data || previewData.blog || [])}
+                  quickEditId={quickBlogEditId}
+                  onClearQuickEdit={() => setQuickBlogEditId(null)}
                 />
               </div>
             )}
@@ -2237,6 +2414,84 @@ export const UnifiedAdminDashboard = () => {
                             Reset to Default
                           </button>
                         </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ── Portfolio Health & Server Readiness ── */}
+                  <div className="border border-border bg-card rounded-xl overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup('settings_health')}
+                      aria-expanded={openGroups.settings_health}
+                      className="w-full flex items-center justify-between p-4 hover:bg-secondary/40 transition-colors text-left"
+                    >
+                      <h3 className="text-sm font-bold flex items-center gap-2.5">
+                        <HeartPulse size={15} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                        Portfolio Health &amp; Readiness
+                      </h3>
+                      <ChevronDown size={15} className={`text-muted-foreground shrink-0 transition-transform duration-200 ${openGroups.settings_health ? 'rotate-180' : ''}`} />
+                    </button>
+                    {openGroups.settings_health && (
+                      <div className="px-4 pb-4 border-t border-border pt-4">
+                        <PortfolioHealthCheckPanel previewData={previewData} />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ── Backup & Buyer Clean-Slate Toolkit ── */}
+                  <div className="border border-border bg-card rounded-xl overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup('settings_backup')}
+                      aria-expanded={openGroups.settings_backup}
+                      className="w-full flex items-center justify-between p-4 hover:bg-secondary/40 transition-colors text-left"
+                    >
+                      <h3 className="text-sm font-bold flex items-center gap-2.5">
+                        <Archive size={15} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                        Backup &amp; Starter Reset
+                      </h3>
+                      <ChevronDown size={15} className={`text-muted-foreground shrink-0 transition-transform duration-200 ${openGroups.settings_backup ? 'rotate-180' : ''}`} />
+                    </button>
+                    {openGroups.settings_backup && (
+                      <div className="px-4 pb-4 border-t border-border pt-4">
+                        <PortfolioBackupAndStarterPanel
+                          previewData={previewData}
+                          onImportBundle={(imported) => {
+                            const keys: Array<keyof PortfolioData> = [
+                              'hero',
+                              'personal',
+                              'about',
+                              'stats',
+                              'skills',
+                              'techStack',
+                              'services',
+                              'education',
+                              'experience',
+                              'resume',
+                              'settings',
+                              'projects',
+                              'blog',
+                            ];
+                            for (const k of keys) {
+                              if (imported[k] !== undefined) {
+                                updatePreviewSection(String(k), imported[k]);
+                              }
+                            }
+                          }}
+                          onWipeStarterData={() => {
+                            updatePreviewSection('blog', []);
+                            updatePreviewSection('projects', []);
+                            updatePreviewSection('education', []);
+                            updatePreviewSection('experience', []);
+                            updatePreviewSection('about', {
+                              ...(previewData.about || {}),
+                              certifications: [],
+                            });
+                            updatePreviewSection('resume', { url: '', categories: [] });
+                            updatePreviewSection('stats', { projectsCount: 0, experienceCount: 0 });
+                          }}
+                        />
                       </div>
                     )}
                   </div>
