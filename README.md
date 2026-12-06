@@ -122,17 +122,22 @@ npm install
 This project uses environment variables to handle AI keys, GitHub CMS commits, and hashed admin credentials. **Secrets should NEVER be committed to version control.**
 
 #### Option A: Interactive Terminal Setup *(AWS CLI-style, Recommended)*
-Run the built-in CLI (`npm run setup`) to walk through settings sequentially like `aws configure`, auto-hash `ADMIN_PASSWORD_HASH` (`scrypt`), and configure `AI_API_KEY` / `AI_MODEL` / GitHub CMS:
+Run the built-in CLI (`npm run setup`) to walk through AI & Admin credentials plus **optional** GitHub CMS, EmailJS, and Cloudinary setup (complete with instructions on where to get each key):
 ```bash
-npm run setup
+npm run setup                   # Full wizard (press Enter to skip optional sections)
+npm run setup -- github         # Configure GitHub CMS & PAT only
+npm run setup -- email          # Configure EmailJS Contact Form only
+npm run setup -- cloudinary     # Configure Cloudinary Media Uploads only
 ```
-Or update individual settings in one line (plain passwords are **auto-hashed** into `ADMIN_PASSWORD_HASH`):
+Or inspect / update any individual value in one line (`set password` auto-hashes via `scrypt`):
 ```bash
+npm run setup -- list
 npm run setup -- set password "YourPassword"
 npm run setup -- set ai-key "gsk_..."
 npm run setup -- set ai-model "llama-3.1-8b-instant"
 npm run setup -- set ai-base-url clear
-npm run setup -- list
+npm run setup -- set cloudinary-name "your_cloud_name"
+npm run setup -- set cloudinary-preset "your_unsigned_preset"
 ```
 If you typed a plaintext `ADMIN_PASSWORD=...` directly into `.env`, run `npm run setup -- hash` anytime to convert it into `ADMIN_PASSWORD_HASH` automatically.
 

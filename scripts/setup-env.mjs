@@ -35,10 +35,16 @@ const KEY_ALIASES = {
   "github-token": "GITHUB_TOKEN",
   github_token: "GITHUB_TOKEN",
   "emailjs-service": "EMAILJS_SERVICE_ID",
+  emailjs_service_id: "EMAILJS_SERVICE_ID",
   "emailjs-template": "EMAILJS_TEMPLATE_ID",
+  emailjs_template_id: "EMAILJS_TEMPLATE_ID",
   "emailjs-key": "EMAIL_API_KEY",
+  email_api_key: "EMAIL_API_KEY",
+  "cloudinary-cloud": "VITE_CLOUDINARY_CLOUD_NAME",
   "cloudinary-name": "VITE_CLOUDINARY_CLOUD_NAME",
+  vite_cloudinary_cloud_name: "VITE_CLOUDINARY_CLOUD_NAME",
   "cloudinary-preset": "VITE_CLOUDINARY_UPLOAD_PRESET",
+  vite_cloudinary_upload_preset: "VITE_CLOUDINARY_UPLOAD_PRESET",
 };
 
 const SECRET_KEYS = new Set([
@@ -260,9 +266,14 @@ function printHelp() {
 Portfolio CLI Setup (AWS CLI-style)
 ===================================
 
-Interactive wizard (like "aws configure"):
-  npm run setup
-  npm run setup -- configure
+Interactive wizard (full or single section):
+  npm run setup                   # Full wizard (AI, Admin + optional GitHub, EmailJS, Cloudinary)
+  npm run setup -- configure      # Same as full wizard
+  npm run setup -- ai             # Configure AI provider only
+  npm run setup -- admin          # Configure admin username/password only
+  npm run setup -- github         # Configure GitHub CMS & PAT only
+  npm run setup -- email          # Configure EmailJS contact form only
+  npm run setup -- cloudinary     # Configure Cloudinary uploads only
 
 Inspect current configuration (like "aws configure list"):
   npm run setup -- list
@@ -276,6 +287,11 @@ Set individual values (like "aws configure set <key> <value>"):
   npm run setup -- set github-owner YourUser
   npm run setup -- set github-repo YourRepo
   npm run setup -- set github-token github_pat_...
+  npm run setup -- set emailjs-service service_...
+  npm run setup -- set emailjs-template template_...
+  npm run setup -- set emailjs-key your_public_key
+  npm run setup -- set cloudinary-name your_cloud_name
+  npm run setup -- set cloudinary-preset your_unsigned_preset
 
 Auto-hash plaintext ADMIN_PASSWORD already in .env:
   npm run setup -- hash
@@ -286,7 +302,9 @@ Get a single value:
 Flags also supported:
   --ai-key, --ai-model, --ai-base-url, --clear-base-url,
   --admin-user, --admin-password, --cms-mode,
-  --github-owner, --github-repo, --github-branch, --github-token
+  --github-owner, --github-repo, --github-branch, --github-token,
+  --emailjs-service, --emailjs-template, --emailjs-key,
+  --cloudinary-name, --cloudinary-preset
 `);
 }
 
@@ -310,13 +328,181 @@ function printConfigList(current) {
     ["GITHUB_BRANCH", current.get("GITHUB_BRANCH") || "main"],
     ["GITHUB_TOKEN", maskSecret(current.get("GITHUB_TOKEN"))],
     ["CMS_MODE", current.get("CMS_MODE") || "github"],
+    ["EMAILJS_SERVICE_ID", current.get("EMAILJS_SERVICE_ID") || "(optional)"],
+    ["EMAILJS_TEMPLATE_ID", current.get("EMAILJS_TEMPLATE_ID") || "(optional)"],
+    ["EMAIL_API_KEY", maskSecret(current.get("EMAIL_API_KEY"))],
+    ["VITE_CLOUDINARY_CLOUD_NAME", current.get("VITE_CLOUDINARY_CLOUD_NAME") || "(optional)"],
+    ["VITE_CLOUDINARY_UPLOAD_PRESET", current.get("VITE_CLOUDINARY_UPLOAD_PRESET") || "(optional)"],
   ];
 
-  console.log("\n  Key                     Value");
-  console.log("  ---                     -----");
+  console.log("\n  Key                             Value");
+  console.log("  ---                             -----");
   for (const [k, v] of rows) {
-    console.log(`  ${k.padEnd(23)} ${v}`);
+    console.log(`  ${k.padEnd(31)} ${v}`);
   }
+  console.log("");
+}
+
+async function promptAiSection(rl, current, updates, removeKeys) {
+  console.log("── 1. AI Assistant (/api/chat) ───────────────────────────────────────────");
+  console.log("   Get a key from Groq (console.groq.com -> gsk_...), Gemini (aistudio.google.com -> AIza...),");
+  console.log("   OpenRouter (openrouter.ai -> sk-or-...), or OpenAI (platform.openai.com -> sk-...).");
+  console.log("   Base URL is optional — auto-detected from your key prefix when left blank.\n");
+
+  const currentAiKey =
+    current.get("AI_API_KEY") || current.get("GROQ_API_KEY") || current.get("OPENAI_API_KEY") || "";
+  const enteredKey = (await rl.question(`AI API Key [${maskSecret(currentAiKey)}]: `)).trim();
+  const effectiveKey = enteredKey || currentAiKey;
+  if (enteredKey) updates.AI_API_KEY = enteredKey;
+
+  const currentBaseUrl = current.get("AI_BASE_URL") || "";
+  const enteredBaseUrl = (
+    await rl.question(`AI Base URL (optional, "clear" to auto-detect) [${currentBaseUrl || "auto-detect"}]: `)
+  ).trim();
+  let effectiveBaseUrl = currentBaseUrl;
+  if (enteredBaseUrl.toLowerCase() === "clear") {
+    removeKeys.push("AI_BASE_URL");
+    effectiveBaseUrl = "";
+  } else if (enteredBaseUrl) {
+    updates.AI_BASE_URL = enteredBaseUrl;
+    effectiveBaseUrl = enteredBaseUrl;
+  }
+
+  const suggestedModel = current.get("AI_MODEL") || defaultModelForKey(effectiveKey, effectiveBaseUrl);
+  const enteredModel = (await rl.question(`AI Model [${suggestedModel}]: `)).trim();
+  if (enteredModel) updates.AI_MODEL = enteredModel;
+  else if (!current.get("AI_MODEL") && effectiveKey && !isPlaceholder(effectiveKey)) updates.AI_MODEL = suggestedModel;
+
+  console.log(`  -> Provider: ${inferProviderLabel(effectiveKey, effectiveBaseUrl)}\n`);
+}
+
+async function promptAdminSection(rl, current, updates, removeKeys) {
+  console.log("── 2. Admin Credentials (/admin) ─────────────────────────────────────────");
+  console.log("   Plaintext passwords are automatically hashed into ADMIN_PASSWORD_HASH (scrypt).\n");
+
+  const currentUser = current.get("ADMIN_USERNAME") || "admin";
+  const enteredAdminUser = (await rl.question(`Admin Username [${currentUser}]: `)).trim();
+  if (enteredAdminUser) updates.ADMIN_USERNAME = enteredAdminUser;
+  else if (!current.get("ADMIN_USERNAME")) updates.ADMIN_USERNAME = currentUser;
+
+  const hasHash = Boolean(current.get("ADMIN_PASSWORD_HASH") && !isPlaceholder(current.get("ADMIN_PASSWORD_HASH")));
+  const hasPlain = Boolean(current.get("ADMIN_PASSWORD") && !isPlaceholder(current.get("ADMIN_PASSWORD")));
+  const passLabel = hasHash
+    ? "hashed — Enter to keep, or type new password"
+    : hasPlain
+      ? "plaintext detected — Enter to auto-hash existing, or type new password"
+      : "type password to auto-hash";
+  const enteredAdminPass = (await rl.question(`Admin Password [${passLabel}]: `)).trim();
+  let autoHashedExisting = false;
+  if (enteredAdminPass) {
+    updates.ADMIN_PASSWORD_HASH = isPreHashed(enteredAdminPass)
+      ? enteredAdminPass
+      : hashPasswordScrypt(enteredAdminPass);
+    removeKeys.push("ADMIN_PASSWORD");
+  } else {
+    autoHashedExisting = autoHashPlaintextPassword(current, updates, removeKeys);
+  }
+  console.log("");
+  return autoHashedExisting;
+}
+
+async function promptGithubSection(rl, current, updates, askConfirm) {
+  if (askConfirm) {
+    const answer = (
+      await rl.question("── 3. GitHub CMS & Live Sync (Optional — press Enter to skip) ──── Configure now? (y/N): ")
+    )
+      .trim()
+      .toLowerCase();
+    if (answer !== "y" && answer !== "yes") {
+      console.log("");
+      return;
+    }
+  } else {
+    console.log("── GitHub CMS & Live Sync (Optional) ─────────────────────────────────────");
+  }
+  console.log("   How to get a GitHub PAT:");
+  console.log("     GitHub -> Settings -> Developer settings -> Personal access tokens -> Tokens (classic)");
+  console.log("     Click Generate new token (classic) and enable the `repo` scope.\n");
+
+  const currentOwner = current.get("GITHUB_OWNER") || "";
+  const enteredOwner = (await rl.question(`GitHub Owner [${currentOwner || "keep config.yaml / auto"}]: `)).trim();
+  if (enteredOwner) updates.GITHUB_OWNER = enteredOwner;
+
+  const currentRepo = current.get("GITHUB_REPO") || "";
+  const enteredRepo = (await rl.question(`GitHub Repo [${currentRepo || "keep config.yaml / auto"}]: `)).trim();
+  if (enteredRepo) updates.GITHUB_REPO = enteredRepo;
+
+  const currentBranch = current.get("GITHUB_BRANCH") || "main";
+  const enteredBranch = (await rl.question(`GitHub Branch [${currentBranch}]: `)).trim();
+  if (enteredBranch) updates.GITHUB_BRANCH = enteredBranch;
+
+  const enteredToken = (await rl.question(`GitHub Token [${maskSecret(current.get("GITHUB_TOKEN"))}]: `)).trim();
+  if (enteredToken) updates.GITHUB_TOKEN = enteredToken;
+
+  const currentMode = current.get("CMS_MODE") || "github";
+  const enteredMode = (await rl.question(`CMS Mode (github/local) [${currentMode}]: `)).trim();
+  if (enteredMode) updates.CMS_MODE = enteredMode;
+  console.log("");
+}
+
+async function promptEmailSection(rl, current, updates, askConfirm) {
+  if (askConfirm) {
+    const answer = (
+      await rl.question("── 4. EmailJS Contact Form (Optional — press Enter to skip) ──── Configure now? (y/N): ")
+    )
+      .trim()
+      .toLowerCase();
+    if (answer !== "y" && answer !== "yes") {
+      console.log("");
+      return;
+    }
+  } else {
+    console.log("── EmailJS Contact Form (Optional) ───────────────────────────────────────");
+  }
+  console.log("   How to get EmailJS keys (emailjs.com):");
+  console.log("     1. EMAILJS_SERVICE_ID  -> Email Services -> connect Gmail/provider -> copy Service ID");
+  console.log("     2. EMAILJS_TEMPLATE_ID -> Email Templates -> Create Template (vars: {{name}}, {{email}}, {{time}}, {{message}})");
+  console.log("     3. EMAIL_API_KEY       -> Account -> API Keys -> copy Public Key\n");
+
+  const curService = current.get("EMAILJS_SERVICE_ID") || "";
+  const service = (await rl.question(`EMAILJS_SERVICE_ID [${curService || "Enter to skip"}]: `)).trim();
+  if (service) updates.EMAILJS_SERVICE_ID = service;
+
+  const curTemplate = current.get("EMAILJS_TEMPLATE_ID") || "";
+  const template = (await rl.question(`EMAILJS_TEMPLATE_ID [${curTemplate || "Enter to skip"}]: `)).trim();
+  if (template) updates.EMAILJS_TEMPLATE_ID = template;
+
+  const key = (await rl.question(`EMAIL_API_KEY [${maskSecret(current.get("EMAIL_API_KEY"))}]: `)).trim();
+  if (key) updates.EMAIL_API_KEY = key;
+  console.log("");
+}
+
+async function promptCloudinarySection(rl, current, updates, askConfirm) {
+  if (askConfirm) {
+    const answer = (
+      await rl.question("── 5. Cloudinary Media Uploads (Optional — press Enter to skip) ── Configure now? (y/N): ")
+    )
+      .trim()
+      .toLowerCase();
+    if (answer !== "y" && answer !== "yes") {
+      console.log("");
+      return;
+    }
+  } else {
+    console.log("── Cloudinary Media Uploads (Optional) ───────────────────────────────────");
+  }
+  console.log("   How to get Cloudinary keys (cloudinary.com -> Free Plan):");
+  console.log("     1. VITE_CLOUDINARY_CLOUD_NAME    -> Dashboard -> Programmable Media -> copy Cloud Name");
+  console.log("     2. VITE_CLOUDINARY_UPLOAD_PRESET -> Settings (gear) -> Upload -> Upload presets -> Add preset");
+  console.log("                                         Set Signing Mode to *Unsigned*, save, and copy the Preset Name.\n");
+
+  const curCloud = current.get("VITE_CLOUDINARY_CLOUD_NAME") || "";
+  const cloud = (await rl.question(`VITE_CLOUDINARY_CLOUD_NAME [${curCloud || "Enter to skip"}]: `)).trim();
+  if (cloud) updates.VITE_CLOUDINARY_CLOUD_NAME = cloud;
+
+  const curPreset = current.get("VITE_CLOUDINARY_UPLOAD_PRESET") || "";
+  const preset = (await rl.question(`VITE_CLOUDINARY_UPLOAD_PRESET [${curPreset || "Enter to skip"}]: `)).trim();
+  if (preset) updates.VITE_CLOUDINARY_UPLOAD_PRESET = preset;
   console.log("");
 }
 
@@ -389,87 +575,46 @@ async function run() {
     if ("github-repo" in opts && opts["github-repo"]) updates.GITHUB_REPO = opts["github-repo"].trim();
     if ("github-branch" in opts && opts["github-branch"]) updates.GITHUB_BRANCH = opts["github-branch"].trim();
     if ("github-token" in opts && opts["github-token"]) updates.GITHUB_TOKEN = opts["github-token"].trim();
+    if ("emailjs-service" in opts && opts["emailjs-service"]) updates.EMAILJS_SERVICE_ID = opts["emailjs-service"].trim();
+    if ("emailjs-template" in opts && opts["emailjs-template"]) updates.EMAILJS_TEMPLATE_ID = opts["emailjs-template"].trim();
+    if ("emailjs-key" in opts && opts["emailjs-key"]) updates.EMAIL_API_KEY = opts["emailjs-key"].trim();
+    if ("cloudinary-name" in opts && opts["cloudinary-name"]) updates.VITE_CLOUDINARY_CLOUD_NAME = opts["cloudinary-name"].trim();
+    if ("cloudinary-preset" in opts && opts["cloudinary-preset"]) updates.VITE_CLOUDINARY_UPLOAD_PRESET = opts["cloudinary-preset"].trim();
 
     if (!current.get("AUTH_SECRET") || isPlaceholder(current.get("AUTH_SECRET"))) {
       updates.AUTH_SECRET = crypto.randomBytes(32).toString("hex");
     }
     autoHashedExisting = autoHashPlaintextPassword(current, updates, removeKeys);
   } else {
-    // Interactive "aws configure"-style wizard
+    // Interactive "aws configure"-style wizard (full or targeted section: ai/admin/github/email/cloudinary)
+    const section =
+      subcommand && ["ai", "admin", "github", "email", "emailjs", "cloudinary"].includes(subcommand)
+        ? subcommand
+        : "all";
+
     const rl = readline.createInterface({ input, output });
     try {
       console.log("\n=== Portfolio CLI Configure (press Enter to keep existing / skip optional) ===\n");
 
-      const currentAiKey =
-        current.get("AI_API_KEY") || current.get("GROQ_API_KEY") || current.get("OPENAI_API_KEY") || "";
-      const enteredKey = (await rl.question(`AI API Key [${maskSecret(currentAiKey)}]: `)).trim();
-      const effectiveKey = enteredKey || currentAiKey;
-      if (enteredKey) updates.AI_API_KEY = enteredKey;
-
-      const currentBaseUrl = current.get("AI_BASE_URL") || "";
-      const enteredBaseUrl = (
-        await rl.question(`AI Base URL (optional, "clear" to auto-detect) [${currentBaseUrl || "auto-detect"}]: `)
-      ).trim();
-      let effectiveBaseUrl = currentBaseUrl;
-      if (enteredBaseUrl.toLowerCase() === "clear") {
-        removeKeys.push("AI_BASE_URL");
-        effectiveBaseUrl = "";
-      } else if (enteredBaseUrl) {
-        updates.AI_BASE_URL = enteredBaseUrl;
-        effectiveBaseUrl = enteredBaseUrl;
+      if (section === "all" || section === "ai") {
+        await promptAiSection(rl, current, updates, removeKeys);
       }
-
-      const suggestedModel = current.get("AI_MODEL") || defaultModelForKey(effectiveKey, effectiveBaseUrl);
-      const enteredModel = (await rl.question(`AI Model [${suggestedModel}]: `)).trim();
-      if (enteredModel) updates.AI_MODEL = enteredModel;
-      else if (!current.get("AI_MODEL") && effectiveKey && !isPlaceholder(effectiveKey)) updates.AI_MODEL = suggestedModel;
-
-      console.log(`  -> Provider: ${inferProviderLabel(effectiveKey, effectiveBaseUrl)}\n`);
-
-      const currentUser = current.get("ADMIN_USERNAME") || "admin";
-      const enteredAdminUser = (await rl.question(`Admin Username [${currentUser}]: `)).trim();
-      if (enteredAdminUser) updates.ADMIN_USERNAME = enteredAdminUser;
-      else if (!current.get("ADMIN_USERNAME")) updates.ADMIN_USERNAME = currentUser;
-
-      const hasHash = Boolean(current.get("ADMIN_PASSWORD_HASH") && !isPlaceholder(current.get("ADMIN_PASSWORD_HASH")));
-      const hasPlain = Boolean(current.get("ADMIN_PASSWORD") && !isPlaceholder(current.get("ADMIN_PASSWORD")));
-      const passLabel = hasHash
-        ? "hashed — Enter to keep, or type new password"
-        : hasPlain
-          ? "plaintext detected — Enter to auto-hash existing, or type new password"
-          : "type password to auto-hash";
-      const enteredAdminPass = (await rl.question(`Admin Password [${passLabel}]: `)).trim();
-      if (enteredAdminPass) {
-        updates.ADMIN_PASSWORD_HASH = isPreHashed(enteredAdminPass)
-          ? enteredAdminPass
-          : hashPasswordScrypt(enteredAdminPass);
-        removeKeys.push("ADMIN_PASSWORD");
-      } else {
-        autoHashedExisting = autoHashPlaintextPassword(current, updates, removeKeys);
+      if (section === "all" || section === "admin") {
+        autoHashedExisting = await promptAdminSection(rl, current, updates, removeKeys);
+      }
+      if (section === "all" || section === "github") {
+        await promptGithubSection(rl, current, updates, section === "all");
+      }
+      if (section === "all" || section === "email" || section === "emailjs") {
+        await promptEmailSection(rl, current, updates, section === "all");
+      }
+      if (section === "all" || section === "cloudinary") {
+        await promptCloudinarySection(rl, current, updates, section === "all");
       }
 
       if (!current.get("AUTH_SECRET") || isPlaceholder(current.get("AUTH_SECRET"))) {
         updates.AUTH_SECRET = crypto.randomBytes(32).toString("hex");
       }
-
-      const currentOwner = current.get("GITHUB_OWNER") || "";
-      const enteredOwner = (await rl.question(`GitHub Owner [${currentOwner || "keep config.yaml / auto"}]: `)).trim();
-      if (enteredOwner) updates.GITHUB_OWNER = enteredOwner;
-
-      const currentRepo = current.get("GITHUB_REPO") || "";
-      const enteredRepo = (await rl.question(`GitHub Repo [${currentRepo || "keep config.yaml / auto"}]: `)).trim();
-      if (enteredRepo) updates.GITHUB_REPO = enteredRepo;
-
-      const currentBranch = current.get("GITHUB_BRANCH") || "main";
-      const enteredBranch = (await rl.question(`GitHub Branch [${currentBranch}]: `)).trim();
-      if (enteredBranch) updates.GITHUB_BRANCH = enteredBranch;
-
-      const enteredToken = (await rl.question(`GitHub Token [${maskSecret(current.get("GITHUB_TOKEN"))}]: `)).trim();
-      if (enteredToken) updates.GITHUB_TOKEN = enteredToken;
-
-      const currentMode = current.get("CMS_MODE") || "github";
-      const enteredMode = (await rl.question(`CMS Mode (github/local) [${currentMode}]: `)).trim();
-      if (enteredMode) updates.CMS_MODE = enteredMode;
     } finally {
       rl.close();
     }

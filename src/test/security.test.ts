@@ -138,5 +138,13 @@ describe("Server Security & Hashing", () => {
     expect(setRes.removeKeys).toContain("ADMIN_PASSWORD");
     process.env.ADMIN_PASSWORD_HASH = setRes.updates.ADMIN_PASSWORD_HASH;
     expect(verifyAdminPassword("NewPass!42")).toBe(true);
+
+    const cloudRes = resolveSetCommand(parseEnvFile(""), "cloudinary-preset", "unsigned_demo");
+    expect(cloudRes.canonicalKey).toBe("VITE_CLOUDINARY_UPLOAD_PRESET");
+    expect(cloudRes.updates.VITE_CLOUDINARY_UPLOAD_PRESET).toBe("unsigned_demo");
+
+    const emailRes = resolveSetCommand(parseEnvFile(""), "emailjs-key", "pk_test_123");
+    expect(emailRes.canonicalKey).toBe("EMAIL_API_KEY");
+    expect(emailRes.updates.EMAIL_API_KEY).toBe("pk_test_123");
   });
 });
