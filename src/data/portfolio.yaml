@@ -90,7 +90,7 @@ settings:
   themeAutoSwapAnchor: "2026-12-06T09:46:07.396Z"
   heroLayout: "blob-reveal"
   heroBackgroundEffect: "liquid-ether"
-  heroSecondaryImage: ""
+  heroSecondaryImage: "https://res.cloudinary.com/dnw73uesc/image/upload/v1796551654/20250908_155932._x19dxm.jpg"
   projectsLayout: "horizontal-rail"
   timelineLayout: "dock-magnifier"
   aboutLayout: "editorial"
