@@ -10,33 +10,46 @@ A production-grade **React + Vite portfolio** backed by a **Unified Matrix CMS**
 > Forked or cloned this repository? Copy the prompt below into your AI coding agent — it will set up everything step-by-step from scratch, wipe the original author's personal/blog data first so you start clean, and walk you through configuring `.env` and deploying to Vercel.
 
 ```text
-Set up this portfolio repository for me from scratch, step by step, guiding me clearly at every stage:
+Set up this portfolio repository for me from scratch. Follow these steps strictly in order, wait for my input whenever you ask for credentials or personal details, and never skip a step or commit `.env`:
 
-1. Clone & Install:
-   - If not already cloned, clone my forked repository, cd into the project directory, run `npm install`, and verify Node.js (v18+).
+1. Clone, Verify Environment & Install:
+   - Ask for my forked GitHub repository URL if we are not already inside it, clone it (`git clone <repo-url>`), `cd` into the project folder, verify `node -v` (v18+ / v22 LTS recommended) and `git remote -v`, and run `npm install`.
+   - Confirm `.gitignore` excludes `.env` so secrets are never pushed to GitHub.
 
-2. Delete Original Author Data & Push Clean Repo to GitHub First (Mandatory):
-   - Before setting up services, launching, or deploying, remove/reset ALL existing personal data belonging to the original author so I start with a clean slate and can add my own details later using the live website / CRM Matrix (`/admin`):
-     - Clear `src/data/blog.yaml` (`blog: []`) to delete all existing blog posts.
-     - Clear `src/data/projects.yaml` (`projects: []`) and `src/data/knowledge/resumes_index.json` (`[]`).
-     - Reset `src/data/portfolio.yaml` (`personal`, `hero`, `about`, `experience`, `education`, `resume`, `socials`) and `index.html` (`<title>` and meta tags) to neutral placeholders, or ask me for my Name, Role, and Email first.
-     - Update `config.yaml` (`github_owner`, `github_repo`, `cms.owner`, `cms.repo`) to match my forked GitHub repo.
-   - Immediately after clearing those files, commit the wiped starter data and push it to my GitHub repository first (`git add ... && git commit && git push origin main`) — making sure `.env` is NOT committed — before continuing so my remote repo and live CMS start completely clean.
+2. Delete All Original Author Data & Push Clean Repo to GitHub First (Mandatory):
+   - Before configuring services, launching, or deploying, remove ALL existing personal data, blogs, projects, and resumes belonging to the original author so I start with a clean slate and can add my own details later using the website / CRM Matrix (`/admin`):
+     - Clear `src/data/blog.yaml` -> set `blog: []` (deletes all existing blog posts).
+     - Clear `src/data/projects.yaml` -> set `projects: []` (deletes all sample projects).
+     - Clear `src/data/knowledge/resumes_index.json` -> set `[]` (deletes all indexed resume chunks).
+     - Reset `src/data/portfolio.yaml` -> replace `personal` (`name`, `title`, `email`, `location`, `github`, `linkedin`, `profileImage: ""`), `hero` (`headline`, `description`, `ctas`), `stats` (`projectsCount: 0`, `experienceCount: 0`), `about` (`description`, `certifications: []`), `education: []`, `experience: []`, `resume` (`url: ""`, `categories: []`), `settings.heroSecondaryImage: ""`, and `settings.introTagline` with neutral placeholders (or ask me for my Name, Role, Headline, Email, GitHub URL, and LinkedIn URL first).
+     - Update `index.html` (`<title>`, `<meta name="description">`, `<meta name="author">`, `og:*`, `twitter:*`) with my name/title or clean placeholders.
+     - Update `config.yaml` (`github_owner`, `github_repo`, `github_branch`, `cms.owner`, `cms.repo`, `cms.branch`) to match my forked GitHub username and repo.
+   - Immediately stage, commit, and push these wiped files to my GitHub repository (`git push origin main`) FIRST — verifying `.env` is NOT staged — so my remote repo and live CMS history start 100% clean before continuing.
 
-3. Interactive `.env` Setup (Ask Me Step-by-Step):
-   - Walk me through configuring `.env` using `npm run setup`. Clearly explain where to get each key and ask me one section at a time (letting me skip optional ones):
-     - AI Assistant: `AI_API_KEY`, `AI_MODEL`, optional `AI_BASE_URL` (auto-detected for Groq/Gemini/OpenRouter/OpenAI).
-     - Admin Login: `ADMIN_USERNAME` and password (auto-hashed via `npm run setup -- set password <my_password>` into `ADMIN_PASSWORD_HASH`).
-     - Optional GitHub CMS Sync: `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_TOKEN` (classic PAT with `repo` scope).
-     - Optional EmailJS Contact Form: `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAIL_API_KEY` (+ template setup steps from README).
-     - Optional Cloudinary Media Uploads: `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET` (unsigned preset).
+3. Guided `.env` Setup (Ask Me Step-by-Step Using `npm run setup`):
+   - Walk me through one section at a time, explain clearly where to obtain each credential, let me type "skip" on any optional section without erasing existing keys, and write `.env` with `npm run setup`:
+     - A. AI Assistant (`/api/chat`): Only `AI_API_KEY` and `AI_MODEL` are required (`OPENAI_*` and `GROQ_*` are NOT needed). `AI_BASE_URL` is optional and auto-detected from key prefixes (`gsk_` = Groq from console.groq.com, `AIza` = Gemini from aistudio.google.com, `sk-or-` = OpenRouter, `sk-` = OpenAI, or custom endpoint). Ask for my API key and preferred model (suggest `llama-3.1-8b-instant` for Groq or `gemini-2.5-flash` for Gemini) and apply with `npm run setup -- set ai-key ...` and `npm run setup -- set ai-model ...`.
+     - B. Admin Login (`/admin` & CRM Matrix): Ask for my `ADMIN_USERNAME` and chosen admin password, then run `npm run setup -- set username <user>` and `npm run setup -- set password <pass>` (auto-hashes with `scrypt:` into `ADMIN_PASSWORD_HASH` and auto-generates internal `AUTH_SECRET`, which is optional and not a login password). Plaintext `ADMIN_PASSWORD` is also supported only if `ADMIN_PASSWORD_HASH` is unset.
+     - C. GitHub Live CMS Sync (Optional — needed to commit edits from live site): Explain how to create a Classic PAT at `GitHub -> Settings -> Developer settings -> Personal access tokens -> Tokens (classic) -> Generate new token` with the `repo` scope, then run `npm run setup -- github` (Vercel and local git auto-detect owner/repo from the fork).
+     - D. EmailJS Contact Form (`/api/contact`, Optional): Explain where to get keys on `emailjs.com` (`Email Services` -> `EMAILJS_SERVICE_ID`, `Email Templates` using `{{name}}`, `{{email}}`, `{{time}}`, `{{message}}` + Auto-Reply tab -> `EMAILJS_TEMPLATE_ID`, `Account -> API Keys` Public Key -> `EMAIL_API_KEY` — see templates in README), and run `npm run setup -- email` if desired (if omitted, `/api/contact` cleanly returns HTTP `503`).
+     - E. Cloudinary Media Uploads (Optional — direct image/resume uploads in CMS): Explain how to get keys on `cloudinary.com` (`Dashboard -> Programmable Media -> Cloud Name` -> `VITE_CLOUDINARY_CLOUD_NAME`; `Settings -> Upload -> Upload presets -> Add upload preset` with Signing Mode = `Unsigned` -> `VITE_CLOUDINARY_UPLOAD_PRESET`), and run `npm run setup -- cloudinary` if desired.
+   - Run `npm run setup -- list` to verify masked configuration safely without printing raw secrets.
 
-4. Verify & Launch Locally:
-   - Run `npx tsc --noEmit`, `npm test`, and `npm run build`.
-   - Start `npm run dev` and show me how to open `/admin` (or press `Ctrl + L`) to add my own profile, projects, skills, blogs, and upload my resume PDFs through the CMS Matrix UI.
+4. Verify Checks, Run Locally & Add My Portfolio Details:
+   - Run all checks and confirm 0 errors:
+     - `npx tsc -p tsconfig.app.json --noEmit`
+     - `npx tsc -p api/tsconfig.json --noEmit`
+     - `npm test`
+     - `npm run build`
+   - Start `npm run dev` (http://localhost:8080) and guide me to open `/admin` (or press `Ctrl + L`), sign in, and add my own profile photo, bio, skills, projects, blog posts, Design Studio theme, and upload my resume PDF in the **Resumes** tab (auto-chunked for `/api/chat` RAG).
 
-5. Deploy Guide (Vercel):
-   - List the exact Environment Variables to copy from `.env` into Vercel Project Settings, confirm my pushed clean GitHub branch is connected, and verify deployment.
+5. Vercel Production Deployment Guide:
+   - Remind me to commit & push any YAML/resume edits made locally in `/admin` (`git push origin main`).
+   - Guide me to import my forked repo in Vercel (`Framework: Vite`, `Build Command: npm run build`, `Output Directory: dist`).
+   - List the exact variable names from `.env` (without exposing secret values) to copy into **Vercel -> Project Settings -> Environment Variables**:
+     - Core: `AI_API_KEY`, `AI_MODEL`, optional `AI_BASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` (or `ADMIN_PASSWORD`), `AUTH_SECRET`, `GITHUB_TOKEN`, `CMS_MODE=github`
+     - Optional: `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAIL_API_KEY`, `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`
+   - Note: Keep `api/*.ts` serverless functions `<= 12` if deploying on Vercel's free Hobby plan (already 11 by default). Deploy and guide me to smoke-test `/`, `/blog`, `/admin`, `/api/chat`, and `/api/contact`.
 ```
 
 ---
