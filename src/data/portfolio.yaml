@@ -140,10 +140,6 @@ stats:
 # region ABOUT
 about:
   description: "Final-year B.Tech CS (IoT) student at MLVIT, focused on developing impactful end-to-end solutions. Associated with TILS Edu, currently advancing in AI/ML through PW Skills Data Science and mentorship from Krish Naik. Continuously learning and open to constructive feedback"
-  marqueeTexts:
-    - "WE BUILD AI SYSTEMS"
-    - "WE CREATE INTELLIGENT PRODUCTS"
-    - "WE AUTOMATE REAL WORLD PROBLEMS"
 
   certifications:
     - "Data Science with Generative AI – PW Skills"

@@ -236,7 +236,6 @@ export interface PortfolioData {
   };
   about: {
     description: string;
-    marqueeTexts: string[];
     certifications: string[];
   };
   education: Education[];

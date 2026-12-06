@@ -54,7 +54,6 @@ export const StatsSchema = z.object({
 
 export const AboutSchema = z.object({
   description: z.string().min(1, "Description is required"),
-  marqueeTexts: z.array(z.string()),
   certifications: z.array(z.string()),
 });
 
