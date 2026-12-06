@@ -273,10 +273,13 @@ export function resolveLlmProvider(
   const uiUrl = typeof customBaseUrl === "string" ? customBaseUrl.trim() : "";
   const uiModel = typeof customModel === "string" ? customModel.trim() : "";
 
+  const legacyBaseUrl =
+    !cfg.aiApiKey || cfg.aiApiKey === cfg.openaiApiKey ? cfg.openaiBaseUrl : "";
+
   const explicitUrl =
     (uiUrl && uiUrl !== "https://api.openai.com/v1" ? uiUrl : "") ||
     cfg.aiBaseUrl ||
-    cfg.openaiBaseUrl ||
+    legacyBaseUrl ||
     "";
 
   const candidateKey =
@@ -320,11 +323,16 @@ export function resolveLlmProvider(
     ? "grok-3-mini"
     : inferred.defaultModel;
 
+  const legacyModel =
+    !cfg.aiApiKey || cfg.aiApiKey === cfg.openaiApiKey || provider === "openai"
+      ? cfg.openaiModel
+      : undefined;
+
   let model =
     (uiModel && uiModel !== "gpt-4o-mini" ? uiModel : "") ||
     cfg.aiModel ||
     (isGroq ? cfg.groqModel : undefined) ||
-    cfg.openaiModel ||
+    legacyModel ||
     fallbackModel;
 
   if (isGroq && /^(gpt-|o1|o3)/i.test(model)) {

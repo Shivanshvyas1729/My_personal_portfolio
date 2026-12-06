@@ -558,12 +558,13 @@ describe("Design Studio Portfolio Layouts & Components", () => {
       expect(container.querySelector(".bg-background\\/35")).toBeInTheDocument();
     });
 
-    it("renders poster-parallax with bounded clamp fontSize and respects prefers-reduced-motion", () => {
+    it("renders poster-parallax with bounded clamp fontSize, crop frame, and respects prefers-reduced-motion", () => {
       setMockCMS({ heroLayout: "poster-parallax" });
 
       const normalView = render(<Hero />);
       const section = normalView.container.querySelector("section#home");
       expect(section).toHaveAttribute("data-hero-layout", "poster-parallax");
+      expect(section).toHaveTextContent("Poster Edition · Depth Stage");
 
       const h1 = screen.getByRole("heading", { level: 1 });
       expect(h1.getAttribute("data-poster-font-size")).toMatch(/^clamp\(/);

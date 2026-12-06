@@ -21,7 +21,8 @@ interface TrailNode {
 }
 
 const DROPLET_SCALES = [0.38, 0.25, 0.16] as const;
-const BASE_BLOB_RADIUS = 0.21;
+const BASE_BLOB_RADIUS = 0.22;
+const IDLE_BLOB_RADIUS = 0.145;
 const WAVE_OFFSET_PX = 14;
 
 /**
@@ -99,26 +100,27 @@ const BlobPortraitHero = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const wavesRef = useRef<SVGSVGElement | null>(null);
   const blobPathRef = useRef<SVGPathElement | null>(null);
+  const outlinePathRef = useRef<SVGPathElement | null>(null);
   const dropletRefs = useRef<Array<SVGEllipseElement | null>>([]);
   const rectRef = useRef<DOMRect | null>(null);
 
   const rafIdRef = useRef<number | null>(null);
   const pointerInsideRef = useRef<boolean>(false);
-  const targetRef = useRef({ x: 0.5, y: 0.5, radius: 0, waveX: 0, waveY: 0 });
+  const targetRef = useRef({ x: 0.72, y: 0.36, radius: IDLE_BLOB_RADIUS, waveX: 0, waveY: 0 });
   const currentRef = useRef({
-    x: 0.5,
-    y: 0.5,
+    x: 0.72,
+    y: 0.36,
     vx: 0,
     vy: 0,
-    radius: 0,
+    radius: IDLE_BLOB_RADIUS,
     waveX: 0,
     waveY: 0,
-    phase: 0,
+    phase: 0.9,
   });
   const trailRef = useRef<TrailNode[]>([
-    { x: 0.5, y: 0.5, r: 0 },
-    { x: 0.5, y: 0.5, r: 0 },
-    { x: 0.5, y: 0.5, r: 0 },
+    { x: 0.72, y: 0.36, r: 0 },
+    { x: 0.72, y: 0.36, r: 0 },
+    { x: 0.72, y: 0.36, r: 0 },
   ]);
 
   const interactiveRef = useRef(interactive);
@@ -131,12 +133,23 @@ const BlobPortraitHero = ({
     }
   };
 
+  const applyBlobPath = (d: string) => {
+    if (blobPathRef.current) {
+      blobPathRef.current.setAttribute("d", d);
+    }
+    if (outlinePathRef.current) {
+      outlinePathRef.current.setAttribute("d", d);
+    }
+  };
+
   const resetVisuals = () => {
     if (wavesRef.current) {
       wavesRef.current.style.transform = "translate3d(0px, 0px, 0)";
     }
-    if (blobPathRef.current) {
-      blobPathRef.current.setAttribute("d", "M 0 0");
+    if (interactive) {
+      applyBlobPath(buildOrganicBlobPath(0.72, 0.36, IDLE_BLOB_RADIUS, 0.014, -0.01, 0.9));
+    } else {
+      applyBlobPath("M 0 0");
     }
     dropletRefs.current.forEach((node) => {
       if (node) {
@@ -154,6 +167,8 @@ const BlobPortraitHero = ({
       resetVisuals();
       return;
     }
+
+    resetVisuals();
 
     const updateRect = () => {
       if (containerRef.current) {
@@ -253,19 +268,16 @@ const BlobPortraitHero = ({
         wavesRef.current.style.transform = `translate3d(${curr.waveX.toFixed(2)}px, ${curr.waveY.toFixed(2)}px, 0)`;
       }
 
-      if (blobPathRef.current) {
-        blobPathRef.current.setAttribute(
-          "d",
-          buildOrganicBlobPath(
-            curr.x,
-            curr.y,
-            curr.radius,
-            curr.vx,
-            curr.vy,
-            curr.phase
-          )
-        );
-      }
+      applyBlobPath(
+        buildOrganicBlobPath(
+          curr.x,
+          curr.y,
+          curr.radius,
+          curr.vx,
+          curr.vy,
+          curr.phase
+        )
+      );
 
       const posSettled =
         Math.hypot(target.x - curr.x, target.y - curr.y) < 0.0005;
@@ -284,7 +296,9 @@ const BlobPortraitHero = ({
         velSettled
       ) {
         if (!pointerInsideRef.current) {
-          curr.radius = 0;
+          curr.x = 0.72;
+          curr.y = 0.36;
+          curr.radius = IDLE_BLOB_RADIUS;
           curr.waveX = 0;
           curr.waveY = 0;
           resetVisuals();
@@ -343,8 +357,9 @@ const BlobPortraitHero = ({
     if (!interactiveRef.current) return;
     pointerInsideRef.current = false;
     targetRef.current = {
-      ...targetRef.current,
-      radius: 0,
+      x: 0.72,
+      y: 0.36,
+      radius: IDLE_BLOB_RADIUS,
       waveX: 0,
       waveY: 0,
     };
@@ -362,7 +377,8 @@ const BlobPortraitHero = ({
       onPointerMove={interactive ? handlePointerMove : undefined}
       onPointerLeave={interactive ? handlePointerLeave : undefined}
       className={cn(
-        "relative aspect-[4/5] rounded-lg overflow-hidden border border-border bg-card p-2",
+        "relative aspect-[4/5] rounded-lg overflow-hidden border border-border bg-card p-2 select-none",
+        interactive && "cursor-crosshair",
         className
       )}
     >
@@ -422,8 +438,8 @@ const BlobPortraitHero = ({
                   ref={(el) => {
                     dropletRefs.current[idx] = el;
                   }}
-                  cx="0.5"
-                  cy="0.5"
+                  cx="0.72"
+                  cy="0.36"
                   rx="0"
                   ry="0"
                 />
@@ -433,7 +449,12 @@ const BlobPortraitHero = ({
         </svg>
       )}
 
-      <div className="relative h-full w-full overflow-hidden rounded-[calc(var(--radius)-2px)] bg-secondary/40">
+      <div
+        className={cn(
+          "relative h-full w-full overflow-hidden bg-secondary/40",
+          interactive ? "rounded-[calc(var(--radius)-2px)]" : "rounded-[42%_58%_54%_46%/38%_44%_56%_62%]"
+        )}
+      >
         <img
           src={primaryUrl}
           alt={name}
@@ -459,11 +480,34 @@ const BlobPortraitHero = ({
               height={400}
               style={{ objectPosition }}
               className={cn(
-                "h-full w-full object-cover",
+                "h-full w-full object-cover transition-transform duration-200",
                 !secondaryUrl && "invert contrast-125 grayscale"
               )}
             />
           </div>
+        )}
+
+        {interactive && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1 1"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 h-full w-full text-primary/75"
+          >
+            <path
+              ref={outlinePathRef}
+              d="M 0 0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="0.008"
+            />
+          </svg>
+        )}
+
+        {interactive && (
+          <span className="pointer-events-none absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded bg-background/85 backdrop-blur-sm border border-border text-[9px] font-mono uppercase tracking-wider text-foreground">
+            Move Cursor · Blob Reveal
+          </span>
         )}
 
         <div

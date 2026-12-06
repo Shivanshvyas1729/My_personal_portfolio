@@ -56,7 +56,7 @@ const Hero = () => {
     ratio * 1.9
   ).toFixed(2)}vw, ${(4.75 - ratio * 1.15).toFixed(2)}rem)`;
 
-  // Compositor scroll parallax for poster-parallax mode, gated by visibility & reduced motion
+  // Compositor scroll + pointer depth parallax for poster-parallax mode, gated by visibility & reduced motion
   useEffect(() => {
     const section = sectionRef.current;
     const copyEl = copyParallaxRef.current;
@@ -80,26 +80,30 @@ const Hero = () => {
     let rafId: number | null = null;
     let isIntersecting = true;
     let isListening = false;
+    let pointerOffsetX = 0;
+    let pointerOffsetY = 0;
 
     const applyParallax = () => {
       rafId = null;
-      if (window.innerWidth < 768) {
-        resetTransforms();
-        return;
-      }
+      const isCompactViewport = window.innerWidth < 768;
 
       const rect = section.getBoundingClientRect();
       const scrollProgress = clamp(-rect.top, -160, 460);
       const depthRatio = clamp((scrollProgress + 160) / 620, 0, 1);
-      const copyY = clamp(scrollProgress * -0.14, -44, 24);
-      const portraitY = clamp(scrollProgress * 0.18, -28, 56);
-      const portraitScale = 1 + depthRatio * 0.035;
+      const scrollScaleFactor = isCompactViewport ? 0.55 : 1;
+      const copyY = clamp(scrollProgress * -0.14 * scrollScaleFactor + pointerOffsetY * -6, -44, 24);
+      const portraitY = clamp(scrollProgress * 0.2 * scrollScaleFactor + pointerOffsetY * 10, -28, 56);
+      const copyX = isCompactViewport ? 0 : pointerOffsetX * -8;
+      const portraitX = isCompactViewport ? 0 : pointerOffsetX * 12;
+      const tiltX = isCompactViewport ? 0 : -pointerOffsetY * 3;
+      const tiltY = isCompactViewport ? 0 : pointerOffsetX * 3.5;
+      const portraitScale = 1 + depthRatio * (isCompactViewport ? 0.02 : 0.04);
 
       if (copyEl) {
-        copyEl.style.transform = `translate3d(0, ${copyY.toFixed(1)}px, 0)`;
+        copyEl.style.transform = `translate3d(${copyX.toFixed(1)}px, ${copyY.toFixed(1)}px, 0)`;
       }
       if (portraitEl) {
-        portraitEl.style.transform = `translate3d(0, ${portraitY.toFixed(1)}px, 0) scale(${portraitScale.toFixed(4)})`;
+        portraitEl.style.transform = `perspective(1100px) translate3d(${portraitX.toFixed(1)}px, ${portraitY.toFixed(1)}px, 0) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale(${portraitScale.toFixed(4)})`;
       }
     };
 
@@ -109,10 +113,27 @@ const Hero = () => {
       }
     };
 
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
+      const rect = section.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      pointerOffsetX = clamp(((event.clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
+      pointerOffsetY = clamp(((event.clientY - rect.top) / rect.height - 0.5) * 2, -1, 1);
+      scheduleUpdate();
+    };
+
+    const handlePointerLeave = () => {
+      pointerOffsetX = 0;
+      pointerOffsetY = 0;
+      scheduleUpdate();
+    };
+
     const startScrollListener = () => {
       if (!isListening) {
         window.addEventListener("scroll", scheduleUpdate, { passive: true });
         window.addEventListener("resize", scheduleUpdate, { passive: true });
+        section.addEventListener("pointermove", handlePointerMove, { passive: true });
+        section.addEventListener("pointerleave", handlePointerLeave, { passive: true });
         isListening = true;
       }
     };
@@ -121,6 +142,8 @@ const Hero = () => {
       if (isListening) {
         window.removeEventListener("scroll", scheduleUpdate);
         window.removeEventListener("resize", scheduleUpdate);
+        section.removeEventListener("pointermove", handlePointerMove);
+        section.removeEventListener("pointerleave", handlePointerLeave);
         isListening = false;
       }
       if (rafId !== null) {
@@ -183,32 +206,40 @@ const Hero = () => {
       <div
         className={`container mx-auto max-w-6xl relative z-10 ${
           heroLayout === "poster-parallax"
-            ? "rounded-xl border-2 border-border bg-card/75 backdrop-blur-sm p-5 sm:p-7 md:p-10 shadow-xl"
+            ? "rounded-xl border-2 border-border bg-card/80 backdrop-blur-sm p-5 sm:p-7 md:p-10 shadow-xl"
             : ""
         }`}
       >
         {heroLayout === "poster-parallax" && (
-          <div className="mb-5 pb-3 border-b border-border/80 flex items-center justify-between gap-3 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
-            <span className="inline-flex items-center gap-2">
-              <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
-              Poster Edition · Depth Stage
-            </span>
-            <span className="tabular-nums hidden sm:inline">Scroll Parallax Active</span>
-          </div>
+          <>
+            <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 h-3 w-3 border-t-2 border-l-2 border-primary/70 rounded-tl-xs" />
+            <span aria-hidden="true" className="pointer-events-none absolute top-2.5 right-2.5 h-3 w-3 border-t-2 border-r-2 border-primary/70 rounded-tr-xs" />
+            <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 h-3 w-3 border-b-2 border-l-2 border-primary/70 rounded-bl-xs" />
+            <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 right-2.5 h-3 w-3 border-b-2 border-r-2 border-primary/70 rounded-br-xs" />
+            <div className="mb-5 pb-3 border-b border-border/80 flex items-center justify-between gap-3 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+              <span className="inline-flex items-center gap-2">
+                <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+                Poster Edition · Depth Stage
+              </span>
+              <span className="tabular-nums hidden sm:inline">Scroll &amp; Pointer Parallax</span>
+            </div>
+          </>
         )}
         <div className="grid md:grid-cols-[1fr,280px] lg:grid-cols-[1fr,320px] gap-6 md:gap-14 items-center">
-          <div ref={copyParallaxRef} className="max-w-2xl">
+          <div ref={copyParallaxRef} className="max-w-2xl will-change-transform transition-transform duration-150 ease-out">
             <div className="flex items-center gap-3 mb-4 md:mb-5">
-              <div className="size-12 rounded-full overflow-hidden border border-border bg-card shrink-0 md:hidden">
-                <img
-                  src={profileUrl}
-                  alt=""
-                  width={48}
-                  height={48}
-                  style={{ objectPosition: portraitObjectPosition }}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              {heroLayout === "editorial" && (
+                <div className="size-12 rounded-full overflow-hidden border border-border bg-card shrink-0 md:hidden">
+                  <img
+                    src={profileUrl}
+                    alt=""
+                    width={48}
+                    height={48}
+                    style={{ objectPosition: portraitObjectPosition }}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-muted-foreground font-mono">
                 <span className="text-foreground font-medium">{displayName}</span>
                 <span aria-hidden="true" className="text-border">
@@ -328,12 +359,16 @@ const Hero = () => {
             </div>
           </div>
 
-          {/* Portrait Column (inline avatar shown above on < md) */}
+          {/* Portrait Column (shown inline avatar above only for Editorial mobile; styled portrait visible across all viewports for Blob Reveal & Poster Parallax) */}
           <div
             ref={portraitParallaxRef}
-            className={`hidden md:block md:order-last md:w-full will-change-transform ${
+            className={`${
+              heroLayout === "editorial"
+                ? "hidden md:block"
+                : "block w-full max-w-[260px] sm:max-w-[300px] mx-auto md:max-w-none"
+            } md:order-last md:w-full will-change-transform transition-transform duration-150 ease-out ${
               heroLayout === "poster-parallax"
-                ? "p-2 rounded-xl border border-border/80 bg-background/80 shadow-lg"
+                ? "p-2 rounded-xl border border-border/80 bg-background/85 shadow-lg"
                 : ""
             }`}
           >
@@ -358,9 +393,16 @@ const Hero = () => {
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/10 bg-gradient-to-t from-background/45 via-transparent to-transparent"
                 />
+                {heroLayout === "poster-parallax" && (
+                  <span className="pointer-events-none absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-background/85 backdrop-blur-sm border border-border text-[9px] font-mono uppercase tracking-wider text-foreground">
+                    Poster · 01
+                  </span>
+                )}
               </div>
             )}
-            <p className="mt-2.5 text-[11px] font-mono text-muted-foreground tracking-wide hidden md:block">
+            <p className={`mt-2.5 text-[11px] font-mono text-muted-foreground tracking-wide ${
+              heroLayout === "editorial" ? "hidden md:block" : "text-center md:text-left"
+            }`}>
               {displayName} · AI Engineering
             </p>
           </div>

@@ -733,16 +733,74 @@ const SiteAppearancePreviewCard: React.FC<SiteAppearancePreviewCardProps> = ({ s
           </span>
         </div>
 
-        <div>
-          <div
-            className="text-sm font-bold leading-snug"
-            style={{ color: theme.ink, fontFamily: `"${theme.fontName}", sans-serif` }}
-          >
-            Building End-to-End AI &amp; Voice Systems
+        <div
+          className={heroLayout === 'poster-parallax' ? 'p-2.5 space-y-2' : ''}
+          style={
+            heroLayout === 'poster-parallax'
+              ? {
+                  backgroundColor: theme.cardBg,
+                  borderColor: theme.borderClr,
+                  borderStyle: 'solid',
+                  borderWidth: '1.5px',
+                  borderRadius: theme.borderRadius,
+                  boxShadow: theme.cardShadow,
+                }
+              : undefined
+          }
+        >
+          {heroLayout === 'poster-parallax' && (
+            <div
+              className="flex items-center justify-between text-[8px] uppercase pb-1"
+              style={{
+                borderBottom: `1px solid ${theme.borderClr}`,
+                color: theme.muted,
+                fontFamily: `"${theme.monoFontName}", monospace`,
+              }}
+            >
+              <span>● Poster Edition</span>
+              <span>Depth 3D</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <div
+                className="text-sm font-bold leading-snug"
+                style={{ color: theme.ink, fontFamily: `"${theme.fontName}", sans-serif` }}
+              >
+                Building End-to-End AI &amp; Voice Systems
+              </div>
+              <p className="text-[10px] mt-1 leading-relaxed" style={{ color: theme.muted }}>
+                Low-latency agents and retrieval pipelines.
+              </p>
+            </div>
+            <div
+              className="shrink-0 w-10 h-12 relative overflow-hidden flex items-center justify-center"
+              style={{
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderClr,
+                borderStyle: 'solid',
+                borderWidth: '1px',
+                borderRadius: heroLayout === 'blob-reveal' ? '44% 56% 62% 38% / 48% 42% 58% 52%' : theme.borderRadius,
+              }}
+            >
+              {heroLayout === 'blob-reveal' && (
+                <div
+                  className="absolute w-5 h-5 rounded-full opacity-75"
+                  style={{
+                    backgroundColor: theme.accentHex,
+                    top: '4px',
+                    right: '3px',
+                  }}
+                />
+              )}
+              <span
+                className="relative text-[8px] font-bold"
+                style={{ color: theme.ink, fontFamily: `"${theme.monoFontName}", monospace` }}
+              >
+                {heroLayout === 'blob-reveal' ? 'Blob' : heroLayout === 'poster-parallax' ? '01' : 'Split'}
+              </span>
+            </div>
           </div>
-          <p className="text-[10px] mt-1 leading-relaxed" style={{ color: theme.muted }}>
-            Low-latency agents and retrieval pipelines.
-          </p>
         </div>
 
         <div
