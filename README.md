@@ -160,18 +160,19 @@ If you typed a plaintext `ADMIN_PASSWORD=...` directly into `.env`, run `npm run
 
 If someone forks this repository to launch their own portfolio, complete these steps so edits, AI chat, and logins point to **their** account rather than the original repo:
 
-1. **Point CMS commits to your fork (Critical)**
-   - Edit [config.yaml](./config.yaml) (`github_owner`, `github_repo`, `cms.owner`, `cms.repo`) **AND/OR** set `GITHUB_OWNER`, `GITHUB_REPO`, and `GITHUB_BRANCH` in `.env` and Vercel Environment Variables. *(Note: `config.yaml` overrides Vercel's automatic git metadata unless `.env`/Vercel env vars are set.)*
+1. **GitHub CMS Auth (Repo auto-detected!)**
+   - On Vercel, Netlify, or local `git clone`, your forked repository owner & name are **automatically detected** from platform/git metadata (or set `GITHUB_OWNER` + `GITHUB_REPO` / update [config.yaml](./config.yaml) manually).
    - Generate a GitHub Personal Access Token (Classic, `repo` scope) and set `GITHUB_TOKEN`.
 2. **Set your own Admin credentials**
-   - Run `npm run setup` (or set `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, and `AUTH_SECRET` in Vercel Environment Variables).
+   - Run `npm run setup` (or set `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` / `ADMIN_PASSWORD` in Vercel Environment Variables).
 3. **Configure your AI Provider for `/api/chat`**
    - Set `AI_API_KEY` (e.g., Groq `gsk_...`, Gemini `AIza...`, OpenRouter `sk-or-...`, OpenAI `sk-...`) and `AI_MODEL` (plus `AI_BASE_URL` only if using a custom endpoint/proxy).
 4. **Optional Integrations**
-   - **EmailJS** (`/api/contact`): set `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAIL_API_KEY` from your EmailJS dashboard.
-   - **Cloudinary Media Uploads**: set `VITE_CLOUDINARY_CLOUD_NAME` and `VITE_CLOUDINARY_UPLOAD_PRESET` (unsigned preset).
-5. **Replace Portfolio Data & Resumes**
-   - Once deployed (or locally via `npm run dev`), visit **`/admin`** (or press **`Ctrl + L`**), sign in, and update your profile, projects, blog posts, Design Studio theme, and upload your own resume PDFs in the **Resumes** tab (or edit `src/data/portfolio.yaml`, `src/data/projects.yaml`, `src/data/blog.yaml`, and clear/re-index `src/data/knowledge/resumes_index.json`).
+   - **EmailJS** (`/api/contact`): set `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAIL_API_KEY` from your EmailJS dashboard (via `npm run setup -- email`).
+   - **Cloudinary Media Uploads**: set `VITE_CLOUDINARY_CLOUD_NAME` and `VITE_CLOUDINARY_UPLOAD_PRESET` (unsigned preset via `npm run setup -- cloudinary`).
+5. **Replace Portfolio Data, Resumes & Page Title (`index.html`)**
+   - Sign in at **`/admin`** (or **`Ctrl + L`**) to update your profile, projects, blog posts, Design Studio theme, and upload your resume PDFs in the **Resumes** tab (or edit `src/data/portfolio.yaml`, `src/data/projects.yaml`, `src/data/blog.yaml`, and clear/re-index `src/data/knowledge/resumes_index.json`).
+   - Update initial `<title>` and social `<meta>` tags in [index.html](./index.html) for social share crawlers (Slack/LinkedIn/WhatsApp).
 
 ### 4️⃣ Running the Project
 
@@ -395,9 +396,9 @@ Shivansh vyas
    - Select your connected EmailJS service.
 3. Save the template and copy the **Template ID** into `EMAILJS_TEMPLATE_ID`.
 
-### 5. Serverless Delivery (`/api/contact`) & Fork Note
-- Contact submissions post from the frontend to `/api/contact`, which calls the EmailJS REST API using `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, and `EMAIL_API_KEY` from `.env` / Vercel — keeping keys out of browser JS bundles.
-- *(For forks: make sure to replace the fallback defaults in [`api/contact.ts`](./api/contact.ts) or override all three `EMAILJS_*` / `EMAIL_API_KEY` env vars with your own EmailJS credentials.)*
+### 5. Serverless Delivery (`/api/contact`)
+- Contact submissions post from the frontend to `/api/contact`, which forwards requests to the EmailJS REST API using `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, and `EMAIL_API_KEY` from `.env` / Vercel — keeping keys out of browser JS bundles.
+- No personal EmailJS credentials are hardcoded; if those env vars are unset, `/api/contact` returns HTTP `503` until configured.
 
 ### 6. Security Best Practices
 
@@ -555,11 +556,11 @@ github:
 
 ### 3️⃣ Priority Hierarchy
 
-To eliminate hardcoded values and failure points, configuration is dynamically resolved using a 4-tier hierarchy:
-1. **Tier 1 (.env)**: Reads directly from `.env` or system process environments.
-2. **Tier 2 (Project YAML files)**: Searches the project root directory for configuration files (e.g. `config.yaml`).
-3. **Tier 3 (Vercel Platform Variables)**: Inspects `VERCEL_GIT_REPO_OWNER` and `VERCEL_GIT_REPO_SLUG` automatically when deployed on Vercel.
-4. **Tier 4 (Git Metadata)**: Performs local git resolution (`git remote get-url origin`) as a final fallback.
+To eliminate hardcoded values and failure points, repository resolution uses a 4-tier hierarchy:
+1. **Tier 1 (.env / Env Vars)**: Reads `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH` directly from `.env` or Vercel Env Vars.
+2. **Tier 2 (Platform Git Variables)**: Automatically reads `VERCEL_GIT_REPO_OWNER` / `VERCEL_GIT_REPO_SLUG` (or Netlify/GitHub Actions vars) when deployed from a fork.
+3. **Tier 3 (Local Git Metadata)**: Automatically detects `git remote get-url origin` and active branch locally.
+4. **Tier 4 (Project YAML files)**: Falls back to `config.yaml` when no env or git metadata is present.
 
 ---
 

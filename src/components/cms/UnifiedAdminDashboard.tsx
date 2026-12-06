@@ -723,7 +723,7 @@ const SiteAppearancePreviewCard: React.FC<SiteAppearancePreviewCardProps> = ({ s
             className="text-xs font-bold"
             style={{ color: theme.ink, fontFamily: `"${theme.fontName}", sans-serif` }}
           >
-            Shivansh<span style={{ color: theme.accentHex }}>.</span>
+            Portfolio<span style={{ color: theme.accentHex }}>.</span>
           </span>
           <span
             className="text-[9px]"
@@ -1104,7 +1104,7 @@ export const UnifiedAdminDashboard = () => {
   const isEditorOnly = roles.includes("editor") && !roles.includes("admin");
   const userRole = roles.includes("admin") ? "admin" : "editor";
   const adminLabel = roles.includes("admin")
-    ? (isSuperAdmin ? "⚡ Master Shivansh" : "Masterji")
+    ? (isSuperAdmin ? "⚡ Super Admin" : "Admin")
     : null;
 
   const [activeTab, setActiveTab] = useState<'portfolio' | 'projects' | 'blog' | 'knowledge' | 'resumes' | 'settings' | 'history' | 'logs'>('portfolio');

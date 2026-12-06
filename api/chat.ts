@@ -98,6 +98,7 @@ function compileKnowledgeChunks(
   resumesRaw: string | null
 ): KnowledgeChunk[] {
   const chunks: KnowledgeChunk[] = [];
+  let ownerName = "Portfolio Owner";
 
   if (portfolioRaw) {
     try {
@@ -105,13 +106,16 @@ function compileKnowledgeChunks(
       const personal = p.personal || {};
       const about = p.about || {};
       const hero = p.hero || {};
+      if (typeof personal.name === "string" && personal.name.trim()) {
+        ownerName = personal.name.trim();
+      }
 
       chunks.push({
         id: "profile-overview",
-        title: `${personal.name || "Shivansh Vyas"} — Profile & Contact`,
+        title: `${ownerName} — Profile & Contact`,
         source: "portfolio.yaml:personal",
         text: [
-          `Owner: ${personal.name || "Shivansh Vyas"} (${personal.title || "AI Engineer"})`,
+          `Owner: ${ownerName} (${personal.title || "Engineer"})`,
           personal.location ? `Location: ${personal.location}` : "",
           personal.email ? `Email: ${personal.email}` : "",
           personal.linkedin ? `LinkedIn: ${personal.linkedin}` : "",
@@ -196,7 +200,7 @@ function compileKnowledgeChunks(
       if (projects.length > 0) {
         chunks.push({
           id: "projects-catalog",
-          title: `All Projects Overview (${projects.length} projects built by Shivansh Vyas)`,
+          title: `All Projects Overview (${projects.length} projects built by ${ownerName})`,
           source: "projects.yaml:catalog",
           text: projects
             .map((proj: any) => {
@@ -423,8 +427,9 @@ export function tryBuildFastPortfolioAnswer(
     )
   ) {
     const bullets = projects.map(formatProjectMarkdownLine).join("\n");
+    const ownerName = portfolio.personal?.name || "Portfolio";
     return {
-      answer: `**Shivansh Vyas's Featured Projects (${projects.length} shipped):**\n\n${bullets}`,
+      answer: `**${ownerName}'s Featured Projects (${projects.length} shipped):**\n\n${bullets}`,
       sources: ["projects.yaml:catalog"],
     };
   }
@@ -515,8 +520,9 @@ export function tryBuildFastPortfolioAnswer(
         ? [`- [View Resume](${portfolio.resume.url})`]
         : [];
     if (lines.length > 0) {
+      const ownerName = portfolio.personal?.name || "Portfolio";
       return {
-        answer: `**Shivansh Vyas's Resume:**\n\n${lines.join("\n")}`,
+        answer: `**${ownerName}'s Resume:**\n\n${lines.join("\n")}`,
         sources: ["portfolio.yaml:personal"],
       };
     }
@@ -524,15 +530,17 @@ export function tryBuildFastPortfolioAnswer(
 
   // 7. Contact / Email / Socials
   if (/\b(contact|email|mail|linkedin|github|reach|hire|connect|phone)\b/i.test(q)) {
+    const formatProfileUrl = (url: string) =>
+      url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
     const lines = [
       personal.email ? `- **Email:** [${personal.email}](mailto:${personal.email})` : "",
-      personal.linkedin ? `- **LinkedIn:** [linkedin.com/in/shivanshvyas](${personal.linkedin})` : "",
-      personal.github ? `- **GitHub:** [github.com/Shivanshvyas1729](${personal.github})` : "",
+      personal.linkedin ? `- **LinkedIn:** [${formatProfileUrl(personal.linkedin)}](${personal.linkedin})` : "",
+      personal.github ? `- **GitHub:** [${formatProfileUrl(personal.github)}](${personal.github})` : "",
       personal.location ? `- **Location:** ${personal.location}` : "",
     ].filter(Boolean);
     if (lines.length > 0) {
       return {
-        answer: `**Contact & Profiles for ${personal.name || "Shivansh Vyas"}:**\n\n${lines.join("\n")}`,
+        answer: `**Contact & Profiles for ${personal.name || "Portfolio Owner"}:**\n\n${lines.join("\n")}`,
         sources: ["portfolio.yaml:personal"],
       };
     }
@@ -784,7 +792,8 @@ async function analyzeAndRewriteQuery(
   apiKey: string,
   model: string,
   message: string,
-  history: ChatHistoryItem[]
+  history: ChatHistoryItem[],
+  ownerName: string
 ): Promise<{ scope: "IN_SCOPE" | "OUT_OF_SCOPE"; searchTerms: string }> {
   try {
     const recent = history.slice(-4).map((h) => `${h.role}: ${h.content.slice(0, 160)}`).join("\n");
@@ -802,7 +811,7 @@ async function analyzeAndRewriteQuery(
           {
             role: "system",
             content:
-              'Classify visitor messages for Shivansh Vyas\'s portfolio chatbot. Return strict JSON only: {"scope":"IN_SCOPE"|"OUT_OF_SCOPE","searchTerms":"space separated portfolio keywords"}. Choose OUT_OF_SCOPE for general trivia, coding tutorials/homework unrelated to Shivansh, creative writing, politics, or advice about improving a portfolio. Choose IN_SCOPE for anything about Shivansh\'s projects, AI/voice/RAG systems, tech stack, experience, education, resumes, blog posts, or contact info.',
+              `Classify visitor messages for ${ownerName}'s portfolio chatbot. Return strict JSON only: {"scope":"IN_SCOPE"|"OUT_OF_SCOPE","searchTerms":"space separated portfolio keywords"}. Choose OUT_OF_SCOPE for general trivia, coding tutorials/homework unrelated to ${ownerName}, creative writing, politics, or advice about improving a portfolio. Choose IN_SCOPE for anything about ${ownerName}'s projects, AI/voice/RAG systems, tech stack, experience, education, resumes, blog posts, or contact info.`,
           },
           {
             role: "user",
@@ -884,11 +893,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const trimmedMsg = message.trim();
     const wantsStream = Boolean(stream);
+    const retrievalStart = Date.now();
+    const chunks = await getKnowledgeChunks();
+    const ownerName = cachedStructured?.portfolio?.personal?.name?.trim() || "the portfolio owner";
 
     // Fast-path trivial greetings (< 5ms, skips unnecessary LLM round-trip)
     if (/^(hi|hello|hey|namaste|hola|good\s*(morning|afternoon|evening))[!.,\s]*$/i.test(trimmedMsg)) {
       const greeting =
-        "Hi! Welcome to Shivansh Vyas's portfolio. Ask me about his **Voice AI & RAG systems**, **projects**, **technical skills**, **resumes**, or **contact details**.";
+        `Hi! Welcome to **${ownerName}**'s portfolio. Ask me about **projects**, **technical skills**, **resumes**, **experience**, or **contact details**.`;
       const meta = { sources: ["fast-path"], retrievalMs: 0, llmMs: 0, cacheHit: false, latencyMs: Date.now() - startMs };
       if (wantsStream) {
         return sendSingleSseResponse(req, res, greeting, meta);
@@ -938,9 +950,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    const retrievalStart = Date.now();
-    const chunks = await getKnowledgeChunks();
-
     // Instant deterministic structured fast-path (< 5ms) for standard portfolio lookups
     const fastHit = tryBuildFastPortfolioAnswer(
       trimmedMsg,
@@ -979,12 +988,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         apiKey,
         activeModel,
         trimmedMsg,
-        safeHistory
+        safeHistory,
+        ownerName
       );
 
       if (recall.scope === "OUT_OF_SCOPE") {
         const refusal =
-          "I'm **Shivansh Vyas's portfolio assistant**, so I only answer questions about his **projects, technical skills, experience, resumes, education, and contact details**.";
+          `I'm **${ownerName}'s portfolio assistant**, so I only answer questions about **projects, technical skills, experience, resumes, education, and contact details**.`;
         if (wantsStream) {
           return sendSingleSseResponse(req, res, refusal, {
             sources: ["scope-guard"],
@@ -1024,14 +1034,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       lowerModel.includes("reasoner");
 
     const systemPrompt = [
-      "You are the public-facing AI assistant representing Shivansh Vyas to visitors, recruiters, and clients.",
-      "Speak ABOUT Shivansh Vyas in the third person (or represent his portfolio accurately to the visitor).",
+      `You are the public-facing AI assistant representing ${ownerName} to visitors, recruiters, and clients.`,
+      `Speak ABOUT ${ownerName} accurately in the third person.`,
       "Strict Rules:",
       "- NEVER give portfolio-improvement advice, coaching, or tell the visitor what 'to add to your portfolio'.",
-      "- Answer ONLY questions about Shivansh Vyas: his projects, AI/ML engineering work, skills, experience, education, blogs, resumes, and contact info.",
-      "- If a question is unrelated to Shivansh's portfolio or work, politely say you only answer questions about Shivansh Vyas's portfolio.",
+      `- Answer ONLY questions about ${ownerName}: projects, engineering work, skills, experience, education, blogs, resumes, and contact info.`,
+      `- If a question is unrelated to ${ownerName}'s portfolio or work, politely say you only answer questions about ${ownerName}'s portfolio.`,
       "- Cite only facts, metrics, stacks, and URLs present in Retrieved Portfolio Context. Never invent details.",
-      "- If specific info is missing from context, state clearly what is not listed and share Shivansh's email/LinkedIn/GitHub from context.",
+      `- If specific info is missing from context, state clearly what is not listed and share ${ownerName}'s email/LinkedIn/GitHub from context.`,
       "- Be clear and concise. For multi-item lists (such as all projects), give every item cleanly using short bullets with bold title, spaced separator ` — description`, and `[Code](url) · [Live](url)` links so text never runs together.",
     ].join("\n");
 

@@ -65,26 +65,7 @@ export function getRuntimeConfig(): BackendConfig {
   let repo = localEnv.GITHUB_REPO || localEnv.CMS_REPO_NAME || localEnv.VITE_GITHUB_REPO || process.env.GITHUB_REPO || process.env.CMS_REPO_NAME || process.env.VITE_GITHUB_REPO;
   let branch = localEnv.GITHUB_BRANCH || localEnv.VITE_GITHUB_BRANCH || process.env.GITHUB_BRANCH || process.env.VITE_GITHUB_BRANCH;
 
-  // Priority 2: Read from project YAML configuration files
-  const configFiles = ["config.yaml", "app.yaml", "site.yaml", "cms.yaml", "deployment.yaml", "github.yaml"];
-  for (const file of configFiles) {
-    const filePath = path.resolve(process.cwd(), file);
-    if (fs.existsSync(filePath)) {
-      try {
-        const raw = fs.readFileSync(filePath, "utf-8");
-        const parsed = yaml.parse(raw);
-        if (parsed && typeof parsed === "object") {
-          owner = owner || parsed.github_owner || parsed.owner || parsed.github?.owner || parsed.cms?.owner;
-          repo = repo || parsed.github_repo || parsed.repo || parsed.github?.repo || parsed.cms?.repo;
-          branch = branch || parsed.github_branch || parsed.branch || parsed.github?.branch || parsed.cms?.branch;
-        }
-      } catch (e) {
-        // ignore
-      }
-    }
-  }
-
-  // Priority 3: Read from deployment platform variables
+  // Priority 2: Read from deployment platform variables (auto-detects forked repo on Vercel/Netlify/CI)
   if (!owner || !repo) {
     // Vercel
     if (process.env.VERCEL_GIT_REPO_OWNER && process.env.VERCEL_GIT_REPO_SLUG) {
@@ -108,7 +89,7 @@ export function getRuntimeConfig(): BackendConfig {
   }
   branch = branch || process.env.VERCEL_GIT_COMMIT_REF || process.env.HEAD || process.env.BRANCH;
 
-  // Priority 4: Auto-detect from git metadata
+  // Priority 3: Auto-detect from local git remote (auto-detects local forks without editing config.yaml)
   if (!owner || !repo || !branch) {
     try {
       if (!owner || !repo) {
@@ -125,6 +106,27 @@ export function getRuntimeConfig(): BackendConfig {
       }
     } catch (e) {
       // ignore
+    }
+  }
+
+  // Priority 4: Read from project YAML configuration files (fallback template config)
+  if (!owner || !repo || !branch) {
+    const configFiles = ["config.yaml", "app.yaml", "site.yaml", "cms.yaml", "deployment.yaml", "github.yaml"];
+    for (const file of configFiles) {
+      const filePath = path.resolve(process.cwd(), file);
+      if (fs.existsSync(filePath)) {
+        try {
+          const raw = fs.readFileSync(filePath, "utf-8");
+          const parsed = yaml.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            owner = owner || parsed.github_owner || parsed.owner || parsed.github?.owner || parsed.cms?.owner;
+            repo = repo || parsed.github_repo || parsed.repo || parsed.github?.repo || parsed.cms?.repo;
+            branch = branch || parsed.github_branch || parsed.branch || parsed.github?.branch || parsed.cms?.branch;
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
     }
   }
 
@@ -344,6 +346,18 @@ export function resolveLlmProvider(
     baseUrl: cleanUrl,
     model,
     provider,
+  };
+}
+
+export function getEmailJsConfig() {
+  const isProduction =
+    process.env.NODE_ENV === "production" || !!process.env.VERCEL || !!process.env.NETLIFY;
+  const localEnv = !isProduction ? readDotEnv() : {};
+
+  return {
+    serviceId: (localEnv.EMAILJS_SERVICE_ID || process.env.EMAILJS_SERVICE_ID)?.trim(),
+    templateId: (localEnv.EMAILJS_TEMPLATE_ID || process.env.EMAILJS_TEMPLATE_ID)?.trim(),
+    apiKey: (localEnv.EMAIL_API_KEY || process.env.EMAIL_API_KEY)?.trim(),
   };
 }
 

@@ -56,6 +56,7 @@ function AppShell() {
     return window.location.pathname === "/";
   });
   const settings = useCMSData(d => d.settings);
+  const personal = useCMSData(d => d.personal);
   const { theme } = useTheme();
   const location = useLocation();
   const isHomePage = location.pathname === "/";
@@ -215,7 +216,12 @@ function AppShell() {
             style={settings?.introStyle || "namaste"}
             primaryText={settings?.introPrimaryText || "नमस्ते"}
             subtitle={settings?.introSubtitle || "Namaste"}
-            tagline={settings?.introTagline || "Shivansh Vyas · AI Engineering"}
+            tagline={
+              settings?.introTagline ||
+              (personal?.name
+                ? `${personal.name} · ${personal.title?.split("|")[0]?.trim() || "Portfolio"}`
+                : "Portfolio · AI Engineering")
+            }
             colors={settings?.introColors}
             duration={Number(settings?.introDuration) || 1700}
           />

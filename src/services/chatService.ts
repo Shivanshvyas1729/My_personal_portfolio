@@ -53,7 +53,8 @@ const mockAI = async (
       }`;
     } else if (msg.match(/project|portfolio|work|built|app/)) {
       const list = (d.projects || []).map(formatProjectBullet).join("\n");
-      answer = `**Shivansh Vyas's Featured Projects (${(d.projects || []).length} shipped):**\n\n${list}`;
+      const ownerName = d.personal?.name || "Portfolio";
+      answer = `**${ownerName}'s Featured Projects (${(d.projects || []).length} shipped):**\n\n${list}`;
     } else if (msg.match(/skill|tech|stack|language|framework|python|react|typescript|node|tool/)) {
       const cats = (d.skills?.categories || [])
         .map((c) => `- **${c.title}**: ${(c.items || []).join(", ")}`)
@@ -106,7 +107,8 @@ const mockAI = async (
         .filter((line) => line !== undefined)
         .join("\n");
     } else if (msg.match(/^(hi|hello|hey|greetings|namaste|hola)/)) {
-      answer = "Hello! Ask me about Shivansh's **projects**, **skills & tech stack**, **experience**, **resumes**, or **contact details**.";
+      const ownerName = d.personal?.name || "the portfolio owner";
+      answer = `Hello! Ask me about **${ownerName}'s projects**, **skills & tech stack**, **experience**, **resumes**, or **contact details**.`;
     } else {
       answer = `I'm the portfolio assistant for **${d.personal?.name}**. You can ask about:\n\n- **Projects** — e.g. "Show me your projects"\n- **Skills** — e.g. "What tech stack do you use?"\n- **Experience** — e.g. "Where have you worked?"\n- **Contact** — e.g. "How can I reach you?"`;
     }

@@ -7,7 +7,7 @@ import {
   verifyAuthToken,
   verifyAdminRequest,
 } from "../../api/_lib/security";
-import { resolveLlmProvider } from "../../api/_lib/config";
+import { resolveLlmProvider, getRuntimeConfig } from "../../api/_lib/config";
 import {
   buildUpdatedEnvContent,
   hashPasswordScrypt,
@@ -146,5 +146,19 @@ describe("Server Security & Hashing", () => {
     const emailRes = resolveSetCommand(parseEnvFile(""), "emailjs-key", "pk_test_123");
     expect(emailRes.canonicalKey).toBe("EMAIL_API_KEY");
     expect(emailRes.updates.EMAIL_API_KEY).toBe("pk_test_123");
+  });
+
+  it("auto-detects forked Vercel repository metadata ahead of fallback config.yaml", () => {
+    delete process.env.GITHUB_OWNER;
+    delete process.env.GITHUB_REPO;
+    delete process.env.VITE_GITHUB_OWNER;
+    delete process.env.VITE_GITHUB_REPO;
+    process.env.VERCEL = "1";
+    process.env.VERCEL_GIT_REPO_OWNER = "buyer-org";
+    process.env.VERCEL_GIT_REPO_SLUG = "buyer-portfolio";
+
+    const runtime = getRuntimeConfig();
+    expect(runtime.owner).toBe("buyer-org");
+    expect(runtime.repo).toBe("buyer-portfolio");
   });
 });
