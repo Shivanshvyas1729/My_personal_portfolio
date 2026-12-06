@@ -542,7 +542,7 @@ export const CMSProvider = ({ children }: { children: ReactNode }) => {
     });
 
     try {
-      const res = await fetch(`/api/cms-commit-content?filePath=${encodeURIComponent(filePath)}&sha=${sha}`);
+      const res = await fetch(`/api/cms-history?filePath=${encodeURIComponent(filePath)}&sha=${sha}`);
       
       if (!res.ok) {
         throw new Error(`Server returned status ${res.status}`);
