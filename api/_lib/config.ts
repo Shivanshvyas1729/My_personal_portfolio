@@ -187,46 +187,155 @@ export function getGithubToken(): string | undefined {
   return getRuntimeConfig().githubToken;
 }
 
+export interface ResolvedLlmProvider {
+  apiKey: string | undefined;
+  baseUrl: string;
+  model: string;
+  provider: string;
+}
+
+function inferProviderFromKey(apiKey: string | undefined): {
+  provider: string;
+  baseUrl: string;
+  defaultModel: string;
+} {
+  const key = (apiKey || "").trim();
+  if (key.startsWith("gsk_")) {
+    return {
+      provider: "groq",
+      baseUrl: "https://api.groq.com/openai/v1",
+      defaultModel: "llama-3.1-8b-instant",
+    };
+  }
+  if (key.startsWith("sk-or-")) {
+    return {
+      provider: "openrouter",
+      baseUrl: "https://openrouter.ai/api/v1",
+      defaultModel: "openai/gpt-4.1-nano",
+    };
+  }
+  if (key.startsWith("AIza")) {
+    return {
+      provider: "gemini",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+      defaultModel: "gemini-2.5-flash",
+    };
+  }
+  if (key.startsWith("xai-")) {
+    return {
+      provider: "xai",
+      baseUrl: "https://api.x.ai/v1",
+      defaultModel: "grok-3-mini",
+    };
+  }
+  return {
+    provider: "openai",
+    baseUrl: "https://api.openai.com/v1",
+    defaultModel: "gpt-4.1-nano",
+  };
+}
+
 export function getLlmConfig() {
   const isProduction =
     process.env.NODE_ENV === "production" || !!process.env.VERCEL || !!process.env.NETLIFY;
   const localEnv = !isProduction ? readDotEnv() : {};
 
-  const groqApiKey = (localEnv.GROQ_API_KEY || process.env.GROQ_API_KEY)?.trim();
-  const groqModel = (localEnv.GROQ_MODEL || process.env.GROQ_MODEL)?.trim();
-  const openaiApiKey = (
-    localEnv.OPENAI_API_KEY ||
-    process.env.OPENAI_API_KEY ||
-    localEnv.VITE_OPENAI_API_KEY ||
-    process.env.VITE_OPENAI_API_KEY
-  )?.trim();
-  const openaiBaseUrl = (
-    localEnv.OPENAI_BASE_URL ||
-    process.env.OPENAI_BASE_URL ||
-    localEnv.VITE_OPENAI_BASE_URL ||
-    process.env.VITE_OPENAI_BASE_URL
-  )?.trim();
-  const openaiModel = (
-    localEnv.OPENAI_MODEL ||
-    process.env.OPENAI_MODEL ||
-    localEnv.VITE_OPENAI_MODEL ||
-    process.env.VITE_OPENAI_MODEL
-  )?.trim();
-  const llmProvider = (
-    localEnv.LLM_PROVIDER ||
-    process.env.LLM_PROVIDER ||
-    ""
-  )
-    .trim()
-    .toLowerCase();
+  const readVar = (...names: string[]): string | undefined => {
+    for (const n of names) {
+      const v = (localEnv[n] || process.env[n])?.trim();
+      if (v) return v;
+    }
+    return undefined;
+  };
 
   return {
-    groqApiKey,
-    groqModel,
-    openaiApiKey,
-    openaiBaseUrl,
-    openaiModel,
-    llmProvider,
+    aiApiKey: readVar("AI_API_KEY", "LLM_API_KEY"),
+    aiBaseUrl: readVar("AI_BASE_URL", "LLM_BASE_URL"),
+    aiModel: readVar("AI_MODEL", "LLM_MODEL"),
+    groqApiKey: readVar("GROQ_API_KEY"),
+    groqModel: readVar("GROQ_MODEL"),
+    openaiApiKey: readVar("OPENAI_API_KEY", "VITE_OPENAI_API_KEY"),
+    openaiBaseUrl: readVar("OPENAI_BASE_URL", "VITE_OPENAI_BASE_URL"),
+    openaiModel: readVar("OPENAI_MODEL", "VITE_OPENAI_MODEL"),
+    llmProvider: (readVar("LLM_PROVIDER", "AI_PROVIDER") || "").toLowerCase(),
+  };
+}
+
+/**
+ * Resolves universal (`AI_API_KEY` / `AI_MODEL` / `AI_BASE_URL`) and provider-specific
+ * (`GROQ_*` / `OPENAI_*`) environment variables cleanly with optional CMS overrides.
+ */
+export function resolveLlmProvider(
+  customBaseUrl?: unknown,
+  customModel?: unknown
+): ResolvedLlmProvider {
+  const cfg = getLlmConfig();
+  const uiUrl = typeof customBaseUrl === "string" ? customBaseUrl.trim() : "";
+  const uiModel = typeof customModel === "string" ? customModel.trim() : "";
+
+  const explicitUrl =
+    (uiUrl && uiUrl !== "https://api.openai.com/v1" ? uiUrl : "") ||
+    cfg.aiBaseUrl ||
+    cfg.openaiBaseUrl ||
+    "";
+
+  const candidateKey =
+    cfg.aiApiKey ||
+    (cfg.llmProvider === "groq" || explicitUrl.includes("groq.com")
+      ? cfg.groqApiKey || cfg.openaiApiKey
+      : cfg.openaiApiKey || cfg.groqApiKey);
+
+  const inferred = inferProviderFromKey(candidateKey);
+  const cleanUrl = (explicitUrl || (cfg.llmProvider === "groq" ? "https://api.groq.com/openai/v1" : inferred.baseUrl)).replace(
+    /\/$/,
+    ""
+  );
+
+  const isGroq = cleanUrl.includes("groq.com");
+  const isGemini = cleanUrl.includes("generativelanguage.googleapis.com");
+  const isOpenRouter = cleanUrl.includes("openrouter.ai");
+  const isXai = cleanUrl.includes("api.x.ai");
+
+  const finalKey = isGroq
+    ? cfg.groqApiKey || cfg.aiApiKey || cfg.openaiApiKey
+    : cfg.aiApiKey || cfg.openaiApiKey || cfg.groqApiKey;
+
+  const provider = isGroq
+    ? "groq"
+    : isGemini
+    ? "gemini"
+    : isOpenRouter
+    ? "openrouter"
+    : isXai
+    ? "xai"
+    : inferred.provider;
+
+  const fallbackModel = isGroq
+    ? "llama-3.1-8b-instant"
+    : isGemini
+    ? "gemini-2.5-flash"
+    : isOpenRouter
+    ? "openai/gpt-4.1-nano"
+    : isXai
+    ? "grok-3-mini"
+    : inferred.defaultModel;
+
+  let model =
+    (uiModel && uiModel !== "gpt-4o-mini" ? uiModel : "") ||
+    cfg.aiModel ||
+    (isGroq ? cfg.groqModel : undefined) ||
+    cfg.openaiModel ||
+    fallbackModel;
+
+  if (isGroq && /^(gpt-|o1|o3)/i.test(model)) {
+    model = cfg.aiModel || cfg.groqModel || "llama-3.1-8b-instant";
+  }
+
+  return {
+    apiKey: finalKey,
+    baseUrl: cleanUrl,
+    model,
+    provider,
   };
 }
 

@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { verifyAdminRequest } from "./_lib/security.js";
 import { coreGetLatestData, coreUpdateYamlSection } from "./_lib/cms-core.js";
 import { invalidateRagCache } from "./chat.js";
+import { resolveLlmProvider } from "./_lib/config.js";
 
 export interface ResumeChunk {
   id: string;
@@ -66,14 +67,8 @@ function chunkText(text: string, chunkSize = 600, overlap = 100): string[] {
 }
 
 async function generateBatchEmbeddings(texts: string[]): Promise<number[][] | null> {
-  const apiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY;
+  const { apiKey, baseUrl } = resolveLlmProvider();
   if (!apiKey || texts.length === 0) return null;
-
-  const baseUrl = (
-    process.env.OPENAI_BASE_URL ||
-    process.env.VITE_OPENAI_BASE_URL ||
-    "https://api.openai.com/v1"
-  ).replace(/\/$/, "");
 
   try {
     const res = await fetch(`${baseUrl}/embeddings`, {

@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import fs from "fs";
 import path from "path";
 import yaml from "yaml";
-import { getOwner, getRepo, getBranch, getIsLocalMode, getLlmConfig } from "./_lib/config.js";
+import { getOwner, getRepo, getBranch, getIsLocalMode, resolveLlmProvider } from "./_lib/config.js";
 
 interface KnowledgeChunk {
   id: string;
@@ -865,27 +865,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const startMs = Date.now();
 
   try {
-    const llmCfg = getLlmConfig();
     const { message, history, maxTokens, model, customBaseUrl, stream } = req.body || {};
     if (!message || typeof message !== "string" || !message.trim()) {
       return res.status(400).json({ error: "Missing message" });
     }
 
-    const rawBaseUrl = customBaseUrl ? String(customBaseUrl).trim() : "";
-    const isGroqSelected =
-      rawBaseUrl.includes("groq.com") ||
-      llmCfg.llmProvider === "groq" ||
-      (llmCfg.openaiBaseUrl || "").includes("groq.com") ||
-      (Boolean(llmCfg.groqApiKey) && llmCfg.llmProvider !== "openai" && (!rawBaseUrl || rawBaseUrl.includes("aicredits.in"))) ||
-      Boolean(llmCfg.openaiApiKey?.startsWith("gsk_"));
-
-    const apiKey = isGroqSelected
-      ? llmCfg.groqApiKey || llmCfg.openaiApiKey
-      : llmCfg.openaiApiKey || llmCfg.groqApiKey;
+    const { apiKey, baseUrl: cleanBaseUrl, model: activeModel } = resolveLlmProvider(
+      customBaseUrl,
+      model
+    );
 
     if (!apiKey) {
       return res.status(503).json({
-        error: "AI chat key not configured on server.",
+        error: "AI chat key not configured on server (set AI_API_KEY).",
         code: "NO_API_KEY",
       });
     }
@@ -902,30 +894,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return sendSingleSseResponse(req, res, greeting, meta);
       }
       return res.status(200).json({ answer: greeting, ...meta });
-    }
-
-    const baseUrl = isGroqSelected
-      ? (rawBaseUrl.includes("groq.com") ? rawBaseUrl : "") ||
-        (llmCfg.openaiBaseUrl?.includes("groq.com") ? llmCfg.openaiBaseUrl : "") ||
-        "https://api.groq.com/openai/v1"
-      : (rawBaseUrl && rawBaseUrl !== "https://api.openai.com/v1" ? rawBaseUrl : "") ||
-        llmCfg.openaiBaseUrl ||
-        "https://api.openai.com/v1";
-
-    const cleanBaseUrl = baseUrl.replace(/\/$/, "");
-    const rawModel = model ? String(model).trim() : "";
-    let activeModel =
-      (rawModel && rawModel !== "gpt-4o-mini" ? rawModel : "") ||
-      (isGroqSelected ? llmCfg.groqModel : "") ||
-      llmCfg.openaiModel ||
-      (isGroqSelected ? "llama-3.1-8b-instant" : "gpt-4.1-nano");
-
-    // Prevent legacy OpenAI model names from 404-failing on Groq endpoints
-    if (
-      cleanBaseUrl.includes("groq.com") &&
-      /^(gpt-|o1|o3)/i.test(activeModel)
-    ) {
-      activeModel = llmCfg.groqModel || "llama-3.1-8b-instant";
     }
 
     const safeHistory: ChatHistoryItem[] = Array.isArray(history)
