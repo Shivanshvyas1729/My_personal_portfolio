@@ -187,6 +187,49 @@ export function getGithubToken(): string | undefined {
   return getRuntimeConfig().githubToken;
 }
 
+export function getLlmConfig() {
+  const isProduction =
+    process.env.NODE_ENV === "production" || !!process.env.VERCEL || !!process.env.NETLIFY;
+  const localEnv = !isProduction ? readDotEnv() : {};
+
+  const groqApiKey = (localEnv.GROQ_API_KEY || process.env.GROQ_API_KEY)?.trim();
+  const groqModel = (localEnv.GROQ_MODEL || process.env.GROQ_MODEL)?.trim();
+  const openaiApiKey = (
+    localEnv.OPENAI_API_KEY ||
+    process.env.OPENAI_API_KEY ||
+    localEnv.VITE_OPENAI_API_KEY ||
+    process.env.VITE_OPENAI_API_KEY
+  )?.trim();
+  const openaiBaseUrl = (
+    localEnv.OPENAI_BASE_URL ||
+    process.env.OPENAI_BASE_URL ||
+    localEnv.VITE_OPENAI_BASE_URL ||
+    process.env.VITE_OPENAI_BASE_URL
+  )?.trim();
+  const openaiModel = (
+    localEnv.OPENAI_MODEL ||
+    process.env.OPENAI_MODEL ||
+    localEnv.VITE_OPENAI_MODEL ||
+    process.env.VITE_OPENAI_MODEL
+  )?.trim();
+  const llmProvider = (
+    localEnv.LLM_PROVIDER ||
+    process.env.LLM_PROVIDER ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+
+  return {
+    groqApiKey,
+    groqModel,
+    openaiApiKey,
+    openaiBaseUrl,
+    openaiModel,
+    llmProvider,
+  };
+}
+
 export function getIsLocalMode(): boolean {
   return getRuntimeConfig().isLocalMode;
 }

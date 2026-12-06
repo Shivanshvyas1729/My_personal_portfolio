@@ -1926,6 +1926,48 @@ export const UnifiedAdminDashboard = () => {
                           </p>
                         </div>
 
+                        {/* Quick Provider Presets */}
+                        <div className="space-y-2 pt-2 border-t border-border/20">
+                          <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
+                            Quick Provider Switcher
+                          </label>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {[
+                              { label: 'Server .env', note: 'Use env default', model: '', baseUrl: '' },
+                              { label: 'Groq 8B', note: '~150ms ultra-fast', model: 'llama-3.1-8b-instant', baseUrl: 'https://api.groq.com/openai/v1' },
+                              { label: 'Groq 70B', note: 'Smart + fast', model: 'llama-3.3-70b-versatile', baseUrl: 'https://api.groq.com/openai/v1' },
+                              { label: 'OpenAI', note: 'GPT-4.1 Nano', model: 'gpt-4.1-nano', baseUrl: 'https://api.openai.com/v1' },
+                            ].map((prov) => {
+                              const curModel = previewData.settings?.chatbotModel || '';
+                              const curUrl = previewData.settings?.chatbotBaseUrl || '';
+                              const active = curModel === prov.model && curUrl === prov.baseUrl;
+                              return (
+                                <button
+                                  key={prov.label}
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = {
+                                      ...previewData.settings,
+                                      chatbotModel: prov.model,
+                                      chatbotBaseUrl: prov.baseUrl,
+                                    };
+                                    updateLiveSection('settings', updated);
+                                    updatePreviewSection('settings', updated);
+                                  }}
+                                  className={`p-2 rounded-lg border text-left transition-colors ${
+                                    active
+                                      ? 'border-primary bg-primary/10 text-foreground'
+                                      : 'border-border bg-background text-muted-foreground hover:text-foreground hover:border-foreground/30'
+                                  }`}
+                                >
+                                  <div className="text-xs font-semibold truncate">{prov.label}</div>
+                                  <div className="text-[10px] opacity-80 truncate">{prov.note}</div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
                         {/* Custom Model Settings */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border/20">
                           <div className="space-y-1">
@@ -1938,7 +1980,7 @@ export const UnifiedAdminDashboard = () => {
                                 updateLiveSection('settings', updated);
                                 updatePreviewSection('settings', updated);
                               }}
-                              placeholder="e.g., gpt-4.1-nano"
+                              placeholder="Leave blank to use .env (e.g., llama-3.1-8b-instant)"
                               className="w-full bg-muted/20 border border-border/50 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-primary/50 text-foreground placeholder:text-muted-foreground/50 transition-colors"
                             />
                           </div>
@@ -1953,7 +1995,7 @@ export const UnifiedAdminDashboard = () => {
                                 updateLiveSection('settings', updated);
                                 updatePreviewSection('settings', updated);
                               }}
-                              placeholder="e.g., https://api.openai.com/v1"
+                              placeholder="Leave blank to use .env (e.g., https://api.groq.com/openai/v1)"
                               className="w-full bg-muted/20 border border-border/50 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-primary/50 text-foreground placeholder:text-muted-foreground/50 transition-colors"
                             />
                           </div>
@@ -1962,7 +2004,7 @@ export const UnifiedAdminDashboard = () => {
                         <div className="p-3.5 bg-secondary/40 border border-border rounded-lg flex items-start gap-2.5">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                           <p className="text-[11px] text-muted-foreground leading-normal">
-                            <strong className="text-foreground">Server-Side RAG (/api/chat):</strong> Portfolio, project, blog, and resume updates sync automatically. Configure <code className="bg-muted px-1 rounded">OPENAI_API_KEY</code> (with optional <code className="bg-muted px-1 rounded">OPENAI_MODEL</code> &amp; <code className="bg-muted px-1 rounded">OPENAI_BASE_URL</code>) in <code className="bg-muted px-1 rounded">.env</code> / Vercel Environment Variables so keys remain server-only.
+                            <strong className="text-foreground">Server-Side RAG (/api/chat):</strong> Add <code className="bg-muted px-1 rounded">GROQ_API_KEY</code> (with <code className="bg-muted px-1 rounded">GROQ_MODEL=llama-3.1-8b-instant</code>) or <code className="bg-muted px-1 rounded">OPENAI_API_KEY</code> in <code className="bg-muted px-1 rounded">.env</code> / Vercel Environment Variables so keys stay server-only. Leaving Model &amp; Base URL blank automatically uses your server env!
                           </p>
                         </div>
                       </div>

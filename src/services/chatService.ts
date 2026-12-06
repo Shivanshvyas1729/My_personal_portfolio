@@ -60,11 +60,26 @@ const mockAI = async (
         .join("\n");
       const featured = (d.techStack?.featured || []).join(", ");
       answer = `**Technical Capabilities & Stack:**\n\n${cats}${featured ? `\n\n**Primary Daily Stack:** ${featured}` : ""}`;
-    } else if (msg.match(/experience|job|role|work history|career/)) {
+    } else if (msg.match(/experience|job|role|work history|career|background/)) {
       const items = (d.experience || [])
         .map((e) => `- **${e.title}** at **${e.company}** (${e.duration}) — ${e.description}`)
         .join("\n");
-      answer = items ? `**Engineering Experience:**\n\n${items}` : "Experience details are listed in the Experience section.";
+      if (items) {
+        answer = `**Engineering Experience:**\n\n${items}`;
+      } else {
+        const certs = (d.about?.certifications || [])
+          .slice(0, 4)
+          .map((c) => `- ${c}`)
+          .join("\n");
+        const topProjects = (d.projects || []).slice(0, 3).map(formatProjectBullet).join("\n");
+        answer = [
+          d.about?.description ? `**Background & Focus:** ${d.about.description}` : "",
+          certs ? `**Certifications & Programs:**\n${certs}` : "",
+          topProjects ? `**Recent Applied Systems:**\n${topProjects}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+      }
     } else if (msg.match(/degree|university|college|education|study|graduat|certif/)) {
       const edus = (d.education || [])
         .map((e) => `- **${e.degree}** — ${e.institution} (${e.year})`)

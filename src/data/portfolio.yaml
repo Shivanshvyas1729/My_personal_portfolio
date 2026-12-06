@@ -50,8 +50,8 @@ settings:
   smoothScrollEnabled: true
   chatbotWorkMode: "auto"
   chatbotMaxTokens: 1050
-  chatbotModel: "gpt-4.1-nano"
-  chatbotBaseUrl: "https://aicredits.in/v1"
+  chatbotModel: ""
+  chatbotBaseUrl: ""
 
   # Intro / Transition
   introEnabled: true

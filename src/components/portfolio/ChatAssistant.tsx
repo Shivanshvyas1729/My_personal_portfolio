@@ -323,8 +323,8 @@ const ChatAssistant = () => {
                       {settings?.chatbotWorkMode || 'auto'}
                     </span>
                     <span className="opacity-40">|</span>
-                    <span className="lowercase truncate max-w-[120px] font-medium text-muted-foreground/80" title={settings?.chatbotModel || 'gpt-4.1-nano'}>
-                      {settings?.chatbotModel || 'gpt-4.1-nano'}
+                    <span className="lowercase truncate max-w-[120px] font-medium text-muted-foreground/80" title={settings?.chatbotModel || 'Server .env default'}>
+                      {settings?.chatbotModel || (settings?.chatbotBaseUrl?.includes('groq') ? 'groq-fast' : 'auto-rag')}
                     </span>
                   </p>
                 </div>

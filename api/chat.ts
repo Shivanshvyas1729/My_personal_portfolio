@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import fs from "fs";
 import path from "path";
 import yaml from "yaml";
-import { getOwner, getRepo, getBranch, getIsLocalMode } from "./_lib/config.js";
+import { getOwner, getRepo, getBranch, getIsLocalMode, getLlmConfig } from "./_lib/config.js";
 
 interface KnowledgeChunk {
   id: string;
@@ -446,16 +446,45 @@ export function tryBuildFastPortfolioAnswer(
     return { answer: parts.join("\n\n"), sources: ["portfolio.yaml:skills"] };
   }
 
-  // 4. Experience & Services
-  if (/\b(experience|work history|job|role|internship|career)\b/i.test(q) && experience.length > 0) {
-    const lines = experience.map(
-      (e: any) =>
-        `- **${e.title}** at **${e.company}** (${e.duration})${e.description ? ` — ${e.description}` : ""}`
-    );
-    return {
-      answer: `**Engineering Experience:**\n\n${lines.join("\n")}`,
-      sources: ["portfolio.yaml:experience"],
-    };
+  // 4. Experience & Services (fall back to About / Certifications / Shipped Work when experience[] is empty)
+  if (/\b(experience|work history|job|role|internship|career|background)\b/i.test(q)) {
+    if (experience.length > 0) {
+      const lines = experience.map(
+        (e: any) =>
+          `- **${e.title}** at **${e.company}** (${e.duration})${e.description ? ` — ${e.description}` : ""}`
+      );
+      return {
+        answer: `**Engineering Experience:**\n\n${lines.join("\n")}`,
+        sources: ["portfolio.yaml:experience"],
+      };
+    }
+
+    const fallbackParts: string[] = [];
+    if (about.description) {
+      fallbackParts.push(`**Background & Focus:** ${about.description}`);
+    }
+    if (certifications.length > 0) {
+      fallbackParts.push(
+        `**Programs, Certifications & Recognition:**\n${certifications
+          .slice(0, 5)
+          .map((c: string) => `- ${c}`)
+          .join("\n")}`
+      );
+    }
+    if (projects.length > 0) {
+      fallbackParts.push(
+        `**Key Applied Systems Shipped (${projects.length} total):**\n${projects
+          .slice(0, 3)
+          .map(formatProjectMarkdownLine)
+          .join("\n")}`
+      );
+    }
+    if (fallbackParts.length > 0) {
+      return {
+        answer: fallbackParts.join("\n\n"),
+        sources: ["portfolio.yaml:about", "projects.yaml:catalog"],
+      };
+    }
   }
 
   // 5. Education & Certifications
@@ -836,17 +865,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const startMs = Date.now();
 
   try {
-    const apiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY;
+    const llmCfg = getLlmConfig();
+    const { message, history, maxTokens, model, customBaseUrl, stream } = req.body || {};
+    if (!message || typeof message !== "string" || !message.trim()) {
+      return res.status(400).json({ error: "Missing message" });
+    }
+
+    const rawBaseUrl = customBaseUrl ? String(customBaseUrl).trim() : "";
+    const isGroqSelected =
+      rawBaseUrl.includes("groq.com") ||
+      llmCfg.llmProvider === "groq" ||
+      (llmCfg.openaiBaseUrl || "").includes("groq.com") ||
+      (Boolean(llmCfg.groqApiKey) && llmCfg.llmProvider !== "openai" && (!rawBaseUrl || rawBaseUrl.includes("aicredits.in"))) ||
+      Boolean(llmCfg.openaiApiKey?.startsWith("gsk_"));
+
+    const apiKey = isGroqSelected
+      ? llmCfg.groqApiKey || llmCfg.openaiApiKey
+      : llmCfg.openaiApiKey || llmCfg.groqApiKey;
+
     if (!apiKey) {
       return res.status(503).json({
         error: "AI chat key not configured on server.",
         code: "NO_API_KEY",
       });
-    }
-
-    const { message, history, maxTokens, model, customBaseUrl, stream } = req.body || {};
-    if (!message || typeof message !== "string" || !message.trim()) {
-      return res.status(400).json({ error: "Missing message" });
     }
 
     const trimmedMsg = message.trim();
@@ -863,21 +904,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ answer: greeting, ...meta });
     }
 
-    const rawBaseUrl = customBaseUrl ? String(customBaseUrl).trim() : "";
-    const baseUrl =
-      (rawBaseUrl && rawBaseUrl !== "https://api.openai.com/v1" ? rawBaseUrl : "") ||
-      process.env.OPENAI_BASE_URL ||
-      process.env.VITE_OPENAI_BASE_URL ||
-      "https://api.openai.com/v1";
+    const baseUrl = isGroqSelected
+      ? (rawBaseUrl.includes("groq.com") ? rawBaseUrl : "") ||
+        (llmCfg.openaiBaseUrl?.includes("groq.com") ? llmCfg.openaiBaseUrl : "") ||
+        "https://api.groq.com/openai/v1"
+      : (rawBaseUrl && rawBaseUrl !== "https://api.openai.com/v1" ? rawBaseUrl : "") ||
+        llmCfg.openaiBaseUrl ||
+        "https://api.openai.com/v1";
 
     const cleanBaseUrl = baseUrl.replace(/\/$/, "");
-    const activeModel =
-      (model && String(model).trim() && String(model).trim() !== "gpt-4o-mini"
-        ? String(model).trim()
-        : "") ||
-      process.env.OPENAI_MODEL ||
-      process.env.VITE_OPENAI_MODEL ||
-      "gpt-4.1-nano";
+    const rawModel = model ? String(model).trim() : "";
+    let activeModel =
+      (rawModel && rawModel !== "gpt-4o-mini" ? rawModel : "") ||
+      (isGroqSelected ? llmCfg.groqModel : "") ||
+      llmCfg.openaiModel ||
+      (isGroqSelected ? "llama-3.1-8b-instant" : "gpt-4.1-nano");
+
+    // Prevent legacy OpenAI model names from 404-failing on Groq endpoints
+    if (
+      cleanBaseUrl.includes("groq.com") &&
+      /^(gpt-|o1|o3)/i.test(activeModel)
+    ) {
+      activeModel = llmCfg.groqModel || "llama-3.1-8b-instant";
+    }
 
     const safeHistory: ChatHistoryItem[] = Array.isArray(history)
       ? history
