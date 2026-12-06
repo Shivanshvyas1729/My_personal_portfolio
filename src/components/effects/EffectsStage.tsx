@@ -137,11 +137,9 @@ function EffectsStage({
             className
           )}
         >
-          {backgroundEffect !== "none" ? (
-            <EffectsErrorBoundary key={backgroundEffect}>
-              <Suspense fallback={null}>{renderBackgroundEffect()}</Suspense>
-            </EffectsErrorBoundary>
-          ) : null}
+          <EffectsErrorBoundary key={backgroundEffect}>
+            <Suspense fallback={null}>{renderBackgroundEffect()}</Suspense>
+          </EffectsErrorBoundary>
         </div>
       ) : null}
 

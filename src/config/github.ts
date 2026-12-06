@@ -13,10 +13,6 @@ export const githubConfig = {
     return resolveConfig().branch;
   },
 
-  get token(): string | undefined {
-    return resolveConfig().token;
-  },
-
   /**
    * Constructs the Raw GitHub base URL dynamically for any file
    */

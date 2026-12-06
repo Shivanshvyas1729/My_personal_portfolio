@@ -253,10 +253,31 @@ interface ArcPacketProps {
 const SynapseArcEdge = ({ arc, highlighted, dimmed, primary }: ArcPacketProps) => {
   const packetRef = useRef<THREE.Mesh>(null);
 
-  const lineGeom = useMemo(() => {
+  const opacity = highlighted ? 0.95 : dimmed ? 0.1 : 0.34;
+
+  const lineObj = useMemo(() => {
     const geom = new THREE.BufferGeometry().setFromPoints(arc.linePoints);
-    return geom;
+    const mat = new THREE.LineBasicMaterial({
+      color: primary,
+      transparent: true,
+      opacity,
+    });
+    return new THREE.Line(geom, mat);
   }, [arc.linePoints]);
+
+  useEffect(() => {
+    const mat = lineObj.material as THREE.LineBasicMaterial;
+    mat.color.set(primary);
+    mat.opacity = opacity;
+    mat.needsUpdate = true;
+  }, [lineObj, primary, opacity]);
+
+  useEffect(() => {
+    return () => {
+      lineObj.geometry.dispose();
+      (lineObj.material as THREE.LineBasicMaterial).dispose();
+    };
+  }, [lineObj]);
 
   useFrame(({ clock }) => {
     if (packetRef.current) {
@@ -266,18 +287,9 @@ const SynapseArcEdge = ({ arc, highlighted, dimmed, primary }: ArcPacketProps) =
     }
   });
 
-  const opacity = highlighted ? 0.95 : dimmed ? 0.1 : 0.34;
-
   return (
     <group>
-      <line geometry={lineGeom as any}>
-        <lineBasicMaterial
-          color={primary}
-          transparent
-          opacity={opacity}
-          linewidth={highlighted ? 2 : 1}
-        />
-      </line>
+      <primitive object={lineObj} />
       {!dimmed && (
         <mesh ref={packetRef}>
           <sphereGeometry args={[highlighted ? 0.052 : 0.032, 10, 10]} />
