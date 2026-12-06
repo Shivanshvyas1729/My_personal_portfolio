@@ -620,6 +620,11 @@ async function run() {
     }
   }
 
+  if (Object.keys(updates).length === 0 && removeKeys.length === 0) {
+    console.log(`\nNo changes entered — existing ${path.basename(ENV_PATH)} kept as-is.`);
+    return;
+  }
+
   const nextContent = buildUpdatedEnvContent(existingContent, updates, removeKeys);
   fs.writeFileSync(ENV_PATH, nextContent, "utf8");
 
