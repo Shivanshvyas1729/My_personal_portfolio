@@ -104,34 +104,64 @@ winget install --id Git.Git -e --source winget
 
 ### 2️⃣ Clone & Setup
 
-Clone the repository and install the dependencies:
+Clone your fork (or this repository) and install dependencies:
 
 ```bash
-# Clone the repository
-git clone https://github.com/Shivanshvyas1729/My_personal_portfolio.git
+# Clone your repository
+git clone https://github.com/<your-username>/<your-repo>.git
 
 # Navigate into the project directory
-cd shivansh-ai-forge
+cd <your-repo>
 
 # Install dependencies
 npm install
 ```
 
-### 3️⃣ Environment Variables
+### 3️⃣ Environment Variables (`.env`)
 
-This project uses environment variables to securely handle API keys and passwords. **Secrets should NEVER be committed to version control.**
+This project uses environment variables to handle AI keys, GitHub CMS commits, and hashed admin credentials. **Secrets should NEVER be committed to version control.**
 
+#### Option A: Interactive Terminal Setup *(Recommended)*
+Run the built-in CLI setup wizard to create or update `.env`, hash `ADMIN_PASSWORD_HASH` (`scrypt`), generate `AUTH_SECRET`, and configure `AI_API_KEY` / `AI_MODEL`:
+```bash
+npm run setup
+```
+Or pass flags directly:
+```bash
+npm run setup -- --ai-key "gsk_..." --ai-model "llama-3.1-8b-instant" --admin-password "YourPassword" --clear-base-url
+```
+
+#### Option B: Manual Setup
 1. Copy the example environment file:
    ```bash
    cp .env.example .env
    ```
-2. Open `.env` and fill in the required server-only and frontend upload values:
-   - `GITHUB_TOKEN`: Required for the CMS & Resume RAG index to sync directly with GitHub in production mode.
-   - `ADMIN_PASSWORD_HASH` (recommended, `scrypt:<salt>:<hex>` or `sha256:<hex>`) or `ADMIN_PASSWORD`: Master credential verified server-side via `crypto.timingSafeEqual` for admin, CMS, resume, and blog access.
-   - `AUTH_SECRET`: Dedicated random secret (64-char hex) used to sign & verify HMAC-SHA256 admin session tokens.
-   - `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL`: Server-only AI keys for `/api/chat` RAG responses and `/api/resumes` embeddings (no `VITE_` prefix — never exposed to browser JS).
+2. Fill in the variables in `.env`:
+   - `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`, `GITHUB_TOKEN`: **Important for forks** — sets your target repository and classic PAT (`repo` scope) for live CMS & resume commits (overrides `config.yaml`).
+   - `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH` (recommended, `scrypt:<salt>:<hex>`) or `ADMIN_PASSWORD`: Master admin login verified server-side via `crypto.timingSafeEqual`.
+   - `AUTH_SECRET`: Dedicated 64-char hex secret used to sign & verify HMAC-SHA256 admin session tokens.
+   - `AI_API_KEY`, `AI_MODEL`, optional `AI_BASE_URL`: Universal server-only AI credentials for `/api/chat` RAG responses (supports Groq `gsk_`, OpenRouter `sk-or-`, Gemini `AIza`, xAI `xai-`, OpenAI `sk-`, or custom endpoints without `OPENAI_*` / `GROQ_*` vars). Leave `AI_BASE_URL` unset to auto-detect from `AI_API_KEY`.
    - `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAIL_API_KEY`: Server-side keys used by `/api/contact` for contact form delivery.
-   - `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`: Public unsigned upload settings for the CMS media uploader.
+   - `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`: Optional public unsigned upload settings for the CMS media uploader.
+
+---
+
+## 🍴 Forking & Reusing This Repository
+
+If someone forks this repository to launch their own portfolio, complete these steps so edits, AI chat, and logins point to **their** account rather than the original repo:
+
+1. **Point CMS commits to your fork (Critical)**
+   - Edit [config.yaml](./config.yaml) (`github_owner`, `github_repo`, `cms.owner`, `cms.repo`) **AND/OR** set `GITHUB_OWNER`, `GITHUB_REPO`, and `GITHUB_BRANCH` in `.env` and Vercel Environment Variables. *(Note: `config.yaml` overrides Vercel's automatic git metadata unless `.env`/Vercel env vars are set.)*
+   - Generate a GitHub Personal Access Token (Classic, `repo` scope) and set `GITHUB_TOKEN`.
+2. **Set your own Admin credentials**
+   - Run `npm run setup` (or set `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, and `AUTH_SECRET` in Vercel Environment Variables).
+3. **Configure your AI Provider for `/api/chat`**
+   - Set `AI_API_KEY` (e.g., Groq `gsk_...`, Gemini `AIza...`, OpenRouter `sk-or-...`, OpenAI `sk-...`) and `AI_MODEL` (plus `AI_BASE_URL` only if using a custom endpoint/proxy).
+4. **Optional Integrations**
+   - **EmailJS** (`/api/contact`): set `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAIL_API_KEY` from your EmailJS dashboard.
+   - **Cloudinary Media Uploads**: set `VITE_CLOUDINARY_CLOUD_NAME` and `VITE_CLOUDINARY_UPLOAD_PRESET` (unsigned preset).
+5. **Replace Portfolio Data & Resumes**
+   - Once deployed (or locally via `npm run dev`), visit **`/admin`** (or press **`Ctrl + L`**), sign in, and update your profile, projects, blog posts, Design Studio theme, and upload your own resume PDFs in the **Resumes** tab (or edit `src/data/portfolio.yaml`, `src/data/projects.yaml`, `src/data/blog.yaml`, and clear/re-index `src/data/knowledge/resumes_index.json`).
 
 ### 4️⃣ Running the Project
 
@@ -195,6 +225,7 @@ For the best development experience, install these extensions in VS Code:
 
 | Command | Description |
 |---|---|
+| `npm run setup` | Interactive `.env` CLI wizard (`AI_API_KEY`, `AI_MODEL`, hashed `ADMIN_PASSWORD_HASH`, GitHub CMS). |
 | `npm run dev` | Starts the Vite development server. |
 | `npm run build` | Builds the React app for production to the `dist` folder. |
 | `npm run preview` | Locally previews the production build. |
@@ -463,7 +494,7 @@ The drag-and-drop media framework inside the dashboard uses a seamless, zero-bac
 ┃ ┣ 📂 context/CMSContext.tsx      → Central state, preview buffer, undo/redo & Audit Logs
 ┃ ┗ 📂 config/env.ts               → Strictly allowlisted public frontend env lookup
 ┣ 📂 docs/                         → system-behavior.md architecture reference
-┗ 📂 scripts/                      → should-deploy.sh & seed-matrix.cjs
+┗ 📂 scripts/                      → setup-env.mjs (.env wizard), should-deploy.sh & seed-matrix.cjs
 ```
 
 ---
@@ -496,15 +527,16 @@ Create a `.env` file in the project root (never commit it). Below are all requir
 
 | Variable | Description | Requirement | Example |
 | :--- | :--- | :--- | :--- |
+| **`ADMIN_USERNAME`** | Admin login username | Optional (Default: `admin`) | `admin` |
 | **`ADMIN_PASSWORD_HASH`** | Salted `scrypt:<salt>:<hex>` (or `sha256:<hex>`) admin password hash | **Recommended** (Local & Prod) | `scrypt:<salt>:<hex>` |
 | **`ADMIN_PASSWORD`** | Plaintext fallback password (used only when `ADMIN_PASSWORD_HASH` is unset) | **Required** if no hash | `your_secure_password` |
 | **`AUTH_SECRET`** | Random secret (64-char hex) for signing HMAC-SHA256 admin session tokens | **Required** (Production) | `<64-char-hex>` |
-| **`OPENAI_API_KEY`** | Server-only API key for `/api/chat` RAG & `/api/resumes` embeddings | **Required** (AI Chat/RAG) | `sk-...` |
-| **`OPENAI_MODEL`** | Default chat model used by `/api/chat` | Optional (Default: `gpt-4.1-nano`) | `gpt-4.1-nano` |
-| **`OPENAI_BASE_URL`** | OpenAI-compatible provider base URL | Optional (Default: OpenAI) | `https://api.openai.com/v1` |
+| **`AI_API_KEY`** | Universal server-only AI API key for `/api/chat` RAG (Groq, OpenRouter, Gemini, xAI, OpenAI, etc.) | **Required** (AI Chat/RAG) | `gsk_...` |
+| **`AI_MODEL`** | Default chat model used by `/api/chat` | **Recommended** | `llama-3.1-8b-instant` |
+| **`AI_BASE_URL`** | Optional OpenAI-compatible provider base URL *(auto-detected from key prefix when omitted)* | Optional | `https://api.groq.com/openai/v1` |
 | **`GITHUB_TOKEN`** | Classic GitHub PAT (`repo` scope) for live CMS & resume index commits | **Required** (Production) | `github_pat_...` |
-| **`GITHUB_OWNER`** | Target GitHub account / organization | Optional (Auto-detected) | `Shivanshvyas1729` |
-| **`GITHUB_REPO`** | Target GitHub repository name | Optional (Auto-detected) | `My_personal_portfolio` |
+| **`GITHUB_OWNER`** | Target GitHub account / organization *(set for forks to override `config.yaml`)* | **Required for forks** | `YourGitHubUsername` |
+| **`GITHUB_REPO`** | Target GitHub repository name *(set for forks to override `config.yaml`)* | **Required for forks** | `YourRepoName` |
 | **`GITHUB_BRANCH`** | Target Git branch for CMS updates | Optional (Default: `main`) | `main` |
 | **`EMAILJS_SERVICE_ID`** | Service ID used by `/api/contact` | Optional (Contact Form) | `service_...` |
 | **`EMAILJS_TEMPLATE_ID`** | Template ID used by `/api/contact` | Optional (Contact Form) | `template_...` |
@@ -512,7 +544,11 @@ Create a `.env` file in the project root (never commit it). Below are all requir
 | **`VITE_CLOUDINARY_CLOUD_NAME`** | Cloudinary Cloud Name for frontend media uploads | Optional (Media Uploads) | `your_cloud_name` |
 | **`VITE_CLOUDINARY_UPLOAD_PRESET`** | Unsigned Upload Preset for frontend media uploads | Optional (Media Uploads) | `your_preset` |
 
-Generate `ADMIN_PASSWORD_HASH` and `AUTH_SECRET` locally with Node.js:
+Generate `.env` automatically with:
+```bash
+npm run setup
+```
+Or generate `ADMIN_PASSWORD_HASH` and `AUTH_SECRET` manually with Node.js:
 ```bash
 # Generate salted scrypt password hash:
 node -e "const c=require('crypto'),s=c.randomBytes(16).toString('hex');console.log('scrypt:'+s+':'+c.scryptSync('YOUR_PASSWORD',s,64).toString('hex'))"
@@ -566,11 +602,11 @@ To start developing locally:
    ```bash
    npm install
    ```
-3. Set up environment:
+3. Configure `.env` in one step with the terminal wizard:
    ```bash
-   cp .env.example .env
-   # Add your ADMIN_PASSWORD and optional parameters
+   npm run setup
    ```
+   *(Or copy `.env.example` to `.env` manually.)*
 4. Spin up the local development server:
    ```bash
    npm run dev
@@ -580,14 +616,16 @@ To start developing locally:
 ---
 
 ### 5️⃣ Vercel Production Deployment
-1. Import your repository into **Vercel**.
+1. Import your forked repository into **Vercel**.
 2. Under **Project Settings** ➜ **Environment Variables**, configure:
-   - `ADMIN_PASSWORD_HASH` (or `ADMIN_PASSWORD`) — **Required**
-   - `AUTH_SECRET` — **Required** (64-char random hex)
-   - `OPENAI_API_KEY` (plus optional `OPENAI_MODEL`, `OPENAI_BASE_URL`) — **Required** for `/api/chat` RAG & `/api/resumes`
-   - `GITHUB_TOKEN` — **Required** for live CMS/resume commits
-   - `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET` — Optional media uploads
-   - *Make sure `VITE_OPENAI_API_KEY` and `VITE_ADMIN_PASSWORD` are removed from Vercel Env Vars so Vite never embeds secrets into client assets.*
+   - `GITHUB_OWNER` & `GITHUB_REPO` (plus optional `GITHUB_BRANCH=main`) — **Required for forks** so live CMS saves commit to your repository instead of `config.yaml` defaults.
+   - `GITHUB_TOKEN` — **Required** for live CMS/resume commits (classic PAT with `repo` scope).
+   - `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH` (or `ADMIN_PASSWORD`) — **Required** for `/admin` access.
+   - `AUTH_SECRET` — **Required** (64-char random hex).
+   - `AI_API_KEY` + `AI_MODEL` (plus optional `AI_BASE_URL` if not auto-detected) — **Required** for `/api/chat` RAG.
+   - `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAIL_API_KEY` — Optional contact form delivery.
+   - `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET` — Optional media uploads.
+   - *Make sure no secrets use a `VITE_` prefix (only `VITE_CLOUDINARY_*` belongs in client bundles).*
 3. Set the **Build Command** to `npm run build` and **Output Directory** to `dist`.
 4. Deploy!
 
