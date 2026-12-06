@@ -387,7 +387,7 @@ const Hero = () => {
                   width={320}
                   height={400}
                   style={{ objectPosition: portraitObjectPosition }}
-                  className="w-full h-full object-cover grayscale-[35%] contrast-[1.04] hover:grayscale-0 transition-all duration-300"
+                  className="w-full h-full object-cover md:grayscale-[35%] contrast-[1.04] md:hover:grayscale-0 transition-all duration-300"
                 />
                 <div
                   aria-hidden="true"
