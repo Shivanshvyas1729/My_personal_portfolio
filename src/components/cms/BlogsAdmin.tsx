@@ -7,6 +7,7 @@ import rehypeRaw from 'rehype-raw';
 import { getLocalImage } from '@/lib/localImageStore';
 import { convertToRawGitHubUrl } from './FormHelpers';
 import { SpaciousMarkdownNotepad } from './SpaciousMarkdownNotepad';
+import { stripMarkdownExcerpt } from '@/components/blog/BlogCard';
 import { useTheme } from '@/hooks/useTheme';
 
 
@@ -608,7 +609,9 @@ export const BlogsAdmin: React.FC<BlogsAdminProps> = ({ blogs, onChange, onSave,
                  <span className="text-[10px] text-muted-foreground ml-auto">{b.date}</span>
               </div>
 
-              <p className="text-xs text-muted-foreground line-clamp-2 mb-3">{b.content}</p>
+              <p className="text-xs text-muted-foreground line-clamp-2 mb-3 leading-relaxed">
+                {stripMarkdownExcerpt(b.excerpt || b.content || "", 150) || "No preview text yet."}
+              </p>
               
               <div className="mt-auto flex items-center gap-3">
                 <div className="flex gap-1 flex-wrap">

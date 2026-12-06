@@ -1,6 +1,33 @@
-# 🚀 Shivansh Portfolio — Unified CMS Matrix
+# 🚀 Portfolio & AI RAG Assistant — Unified CMS Matrix
 
-A production-grade, fully autonomous **React + Vite portfolio** backed by a **Unified Matrix CMS** and **Server-Side RAG Assistant** deployed on **Vercel**. This system features an environment-aware synchronization layer that manages local filesystem edits and GitHub cloud commits with cryptographic HMAC session security and full audit logging.
+A production-grade **React + Vite portfolio** backed by a **Unified Matrix CMS** and **Server-Side RAG Assistant** deployed on **Vercel**. This system features an environment-aware synchronization layer that manages local filesystem edits and GitHub cloud commits with cryptographic HMAC session security and full audit logging.
+
+---
+
+> [!TIP]
+> ### 🤖 One-Shot Setup Prompt for Coding Agents (Antigravity / Cursor / Claude / Codex)
+> Forked or cloned this repository? Paste this prompt into your AI coding agent so it sets up everything step-by-step from scratch, clears the original author's sample data first, and walks you through configuring `.env` and deploying cleanly:
+>
+> ```text
+> Set up this portfolio repository for me from scratch, step by step, guiding me clearly at every stage:
+>
+> 1. **Clone & Install**: If not already cloned, clone my forked repository, enter the project directory, run `npm install`, and confirm Node.js (v18+) works.
+> 2. **Remove Original Author Data First (Mandatory)**: Before launching or deploying, delete/reset ALL existing personal data belonging to the original author so I start with a clean slate and can add my own information later through the live website / CRM Matrix (`/admin`):
+>    - Clear `src/data/blog.yaml` (`blog: []`) so all existing blog posts are removed.
+>    - Clear `src/data/projects.yaml` (`projects: []`) and `src/data/knowledge/resumes_index.json` (`[]`).
+>    - Reset `src/data/portfolio.yaml` (`personal`, `hero`, `about`, `experience`, `education`, `resume`, `socials`) and `index.html` (`<title>` and meta tags) to neutral placeholders or ask me for my Name, Role, and Email to fill basic placeholders.
+>    - Update `config.yaml` (`github_owner`, `github_repo`, `cms.owner`, `cms.repo`) to match my forked GitHub repository.
+> 3. **Interactive `.env` Setup (Ask Me Step-by-Step)**: Walk me through creating `.env` using `npm run setup`. Explain clearly how to obtain each value and ask me one section at a time (skipping optional ones if I choose):
+>    - AI Assistant (`AI_API_KEY`, `AI_MODEL`, optional `AI_BASE_URL` — auto-detected for Groq/Gemini/OpenRouter/OpenAI)
+>    - Admin Login (`ADMIN_USERNAME` and password — auto-hash via `npm run setup -- set password <my_password>`)
+>    - Optional GitHub CMS Sync (`GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_TOKEN` classic PAT with `repo` scope)
+>    - Optional EmailJS Contact Form (`EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAIL_API_KEY` + how to set up EmailJS templates)
+>    - Optional Cloudinary Media Uploads (`VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET` unsigned preset)
+> 4. **Verify & Launch**: Run TypeScript checks (`npx tsc --noEmit`), tests (`npm test`), and build (`npm run build`). Start `npm run dev` so I can open `/admin` (or press `Ctrl + L`) to add my own profile, projects, skills, blogs, and upload my resume PDFs in the CMS Matrix UI.
+> 5. **Vercel Deploy Guide**: Tell me the exact Environment Variables to copy from `.env` into Vercel Project Settings, verify `.env` is never committed to Git, push my clean repo, and confirm deployment.
+> ```
+
+---
 
 ## ✨ Installed Frontend & UI Skills
 

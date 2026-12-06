@@ -13,6 +13,24 @@ interface BlogCardProps {
   onDelete?: (post: BlogPost) => void;
 }
 
+/**
+ * Converts Markdown content into a clean single-line excerpt for preview cards.
+ */
+export function stripMarkdownExcerpt(markdown: string, maxLen = 160): string {
+  if (!markdown) return "";
+  const plain = markdown
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/[*_~>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain.length <= maxLen) return plain;
+  return `${plain.slice(0, maxLen).trimEnd()}...`;
+}
+
 export function BlogCard({ post, onClick, isAdmin, onDelete }: BlogCardProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -144,11 +162,13 @@ export function BlogCard({ post, onClick, isAdmin, onDelete }: BlogCardProps) {
         {post.title}
       </h2>
 
-      <div className="text-muted-foreground text-sm leading-relaxed mb-5 prose prose-invert prose-sm max-w-none prose-p:my-0 prose-ul:my-0 prose-li:my-0 prose-ul:pl-4">
+      <div className="text-muted-foreground text-sm leading-relaxed mb-5">
         {post.excerpt ? (
-          <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>{post.excerpt}</ReactMarkdown>
+          <div className="prose prose-sm dark:prose-invert max-w-none prose-p:my-0 prose-ul:my-0 prose-li:my-0 prose-ul:pl-4 text-muted-foreground">
+            <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>{post.excerpt}</ReactMarkdown>
+          </div>
         ) : (
-          <p>{post.content.split("\n")[0].substring(0, 150)}...</p>
+          <p className="line-clamp-3">{stripMarkdownExcerpt(post.content, 175)}</p>
         )}
       </div>
 
