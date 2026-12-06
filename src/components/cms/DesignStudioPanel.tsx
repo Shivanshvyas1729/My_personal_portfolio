@@ -1,9 +1,10 @@
 import React, { useId, useState } from 'react';
-import { AlertTriangle, ChevronDown, Palette, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Palette, RefreshCw, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   DESIGN_STUDIO_DEFAULTS,
   THEME_PRESET_DEFAULTS,
+  resolveEffectiveThemeSettings,
   type AboutLayout,
   type CursorEffect,
   type HeroBackgroundEffect,
@@ -181,6 +182,17 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
   const filmGrainId = useId();
   const intensityId = useId();
   const intensityHintId = useId();
+  const autoSwapDaysId = useId();
+
+  const effectiveTheme = resolveEffectiveThemeSettings(settings);
+  const autoSwapEnabled = Boolean(settings.themeAutoSwapEnabled);
+  const autoSwapDays = effectiveTheme.intervalDays;
+  const activeAutoPresetMeta =
+    THEME_PRESETS.find((preset) => preset.id === effectiveTheme.preset) ??
+    THEME_PRESETS[0];
+  const nextAutoPresetMeta =
+    THEME_PRESETS.find((preset) => preset.id === effectiveTheme.nextPreset) ??
+    THEME_PRESETS[0];
 
   const themePreset = resolveOption(
     settings.themePreset,
@@ -248,6 +260,40 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
       themePrimaryColor: presetDefaults.accentColor,
       themeAccentColor: presetDefaults.accentColor,
       themeFontFamily: presetDefaults.fontFamily,
+      ...(autoSwapEnabled ? { themeAutoSwapAnchor: new Date().toISOString() } : {}),
+    });
+  };
+
+  const toggleAutoSwap = () => {
+    const nextEnabled = !autoSwapEnabled;
+    onUpdate({
+      ...settings,
+      themeAutoSwapEnabled: nextEnabled,
+      themeAutoSwapDays: autoSwapDays,
+      ...(nextEnabled ? { themeAutoSwapAnchor: new Date().toISOString() } : {}),
+    });
+  };
+
+  const updateAutoSwapDays = (rawDays: number) => {
+    const safeDays = Number.isFinite(rawDays)
+      ? Math.max(1, Math.min(365, Math.round(rawDays)))
+      : 7;
+    onUpdate({
+      ...settings,
+      themeAutoSwapDays: safeDays,
+    });
+  };
+
+  const handleSwapNextThemeNow = () => {
+    const targetPreset = effectiveTheme.nextPreset;
+    const presetDefaults = THEME_PRESET_DEFAULTS[targetPreset];
+    onUpdate({
+      ...settings,
+      themePreset: targetPreset,
+      themePrimaryColor: presetDefaults.accentColor,
+      themeAccentColor: presetDefaults.accentColor,
+      themeFontFamily: presetDefaults.fontFamily,
+      themeAutoSwapAnchor: new Date().toISOString(),
     });
   };
 
@@ -330,6 +376,102 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Auto-Swap All Themes Control */}
+            <div className="p-3 rounded-lg border border-border bg-secondary/20 space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
+                      <RefreshCw size={13} className="text-primary shrink-0" aria-hidden="true" />
+                      Auto-Swap All Themes
+                    </span>
+                    <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-primary/10 text-primary border border-primary/20 tabular-nums">
+                      {autoSwapEnabled ? `Every ${autoSwapDays}d` : 'Default: 7d'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-pretty text-muted-foreground mt-0.5">
+                    Rotates automatically across Clean Craft, Hand-Drawn, Print Editorial, and Observatory after the set days.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  aria-pressed={autoSwapEnabled}
+                  onClick={toggleAutoSwap}
+                  className={cn(
+                    'px-3 py-1.5 rounded-md border text-xs font-mono font-medium transition-colors duration-150 shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    autoSwapEnabled
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {autoSwapEnabled ? 'Auto-Swap: On' : 'Auto-Swap: Off'}
+                </button>
+              </div>
+
+              <div className="pt-2 border-t border-border/60 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    htmlFor={autoSwapDaysId}
+                    className="text-[11px] font-mono text-muted-foreground"
+                  >
+                    Swap every
+                  </label>
+                  <div className="inline-flex items-center gap-1.5">
+                    <input
+                      id={autoSwapDaysId}
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={autoSwapDays}
+                      onChange={(e) => updateAutoSwapDays(Number(e.target.value))}
+                      className="w-16 px-2 py-1 rounded border border-border bg-background text-xs font-mono font-semibold tabular-nums text-foreground focus:outline-none focus:border-primary"
+                    />
+                    <span className="text-[11px] font-mono text-muted-foreground">days</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {[1, 3, 7, 14, 30].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => updateAutoSwapDays(d)}
+                        className={cn(
+                          'px-2 py-0.5 rounded text-[10px] font-mono border transition-colors tabular-nums',
+                          autoSwapDays === d
+                            ? 'border-primary bg-primary/15 text-primary font-semibold'
+                            : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {d}d
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSwapNextThemeNow}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-background text-[11px] font-mono text-foreground hover:border-primary/60 hover:text-primary transition-colors shrink-0"
+                >
+                  <RefreshCw size={11} aria-hidden="true" />
+                  Next Theme Now
+                </button>
+              </div>
+
+              {autoSwapEnabled && (
+                <div className="text-[11px] font-mono text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Active: <strong className="text-foreground">{activeAutoPresetMeta.badge}</strong> &rarr; Next: <strong className="text-primary">{nextAutoPresetMeta.badge}</strong>
+                  </span>
+                  {effectiveTheme.nextSwapAtMs && (
+                    <span className="tabular-nums">
+                      Next swap: {new Date(effectiveTheme.nextSwapAtMs).toLocaleDateString()}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </fieldset>
 

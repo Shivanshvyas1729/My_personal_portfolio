@@ -12,7 +12,7 @@ import { BlogsAdmin } from './BlogsAdmin';
 import { DashboardPanel } from './DashboardPanel';
 import { KnowledgeMatrixAdmin } from './KnowledgeMatrixAdmin';
 import { ResumesRagAdmin } from './ResumesRagAdmin';
-import { PortfolioData, Project, DESIGN_STUDIO_DEFAULTS, THEME_PRESET_DEFAULTS, type ThemePreset } from '@/data/portfolioData';
+import { PortfolioData, Project, DESIGN_STUDIO_DEFAULTS, THEME_PRESET_DEFAULTS, resolveEffectiveThemeSettings, type ThemePreset } from '@/data/portfolioData';
 import { DesignStudioPanel } from './DesignStudioPanel';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ChevronDown, RefreshCw, AlertTriangle, ListRestart, ScrollText, Layout, User, Award, GraduationCap, RotateCcw, Save, Undo2, Github, BookOpen, SlidersHorizontal, Bot, Sparkles, Type } from 'lucide-react';
@@ -473,23 +473,10 @@ const formatStudioTokenLabel = (raw: string): string =>
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const getAppearancePreviewTheme = (settings: Record<string, any>, isDark: boolean): PreviewThemeTokens => {
-  const rawPreset = settings?.themePreset;
-  const preset: ThemePreset =
-    rawPreset === 'hand-drawn' ||
-    rawPreset === 'print-editorial' ||
-    rawPreset === 'observatory'
-      ? rawPreset
-      : 'editorial';
-
-  const presetDefault = THEME_PRESET_DEFAULTS[preset];
-  const rawPrimary = settings?.themePrimaryColor?.trim();
-  const customAccent =
-    rawPrimary && rawPrimary.toLowerCase() !== '#6366f1'
-      ? rawPrimary
-      : presetDefault.accentColor;
-  const rawFont = settings?.themeFontFamily?.trim();
-  const effectiveFont =
-    rawFont && rawFont !== 'Poppins' ? rawFont : presetDefault.fontFamily;
+  const effective = resolveEffectiveThemeSettings(settings);
+  const preset = effective.preset;
+  const customAccent = effective.accentColor;
+  const effectiveFont = effective.fontFamily;
   const dynamicFontHref = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(effectiveFont)}:wght@500;700&display=swap`;
 
   if (preset === 'hand-drawn') {
@@ -1025,12 +1012,9 @@ export const UnifiedAdminDashboard = () => {
     toast.success('Reset to Clean Editorial defaults');
   }, [previewData.settings, updatePreviewSection]);
 
-  const activeThemePreset: ThemePreset =
-    previewData.settings?.themePreset === 'hand-drawn' ||
-    previewData.settings?.themePreset === 'print-editorial' ||
-    previewData.settings?.themePreset === 'observatory'
-      ? previewData.settings.themePreset
-      : 'editorial';
+  const activeThemePreset: ThemePreset = resolveEffectiveThemeSettings(
+    previewData.settings,
+  ).preset;
 
   const activePresetDefaults = THEME_PRESET_DEFAULTS[activeThemePreset];
 

@@ -180,6 +180,9 @@ export interface Settings {
 
   // Design Studio & Visual Preset Settings
   themePreset?: ThemePreset;
+  themeAutoSwapEnabled?: boolean;
+  themeAutoSwapDays?: number;
+  themeAutoSwapAnchor?: string;
   heroLayout?: HeroLayout;
   heroBackgroundEffect?: HeroBackgroundEffect;
   heroSecondaryImage?: string;
@@ -322,9 +325,105 @@ export const THEME_PRESET_DEFAULTS: Record<
   },
 };
 
+export const THEME_PRESET_ORDER: readonly ThemePreset[] = [
+  'editorial',
+  'hand-drawn',
+  'print-editorial',
+  'observatory',
+];
+
+const MS_PER_DAY = 86_400_000;
+
+export function normalizeThemePreset(raw?: string | null): ThemePreset {
+  if (
+    raw === 'hand-drawn' ||
+    raw === 'print-editorial' ||
+    raw === 'observatory'
+  ) {
+    return raw;
+  }
+  return 'editorial';
+}
+
+export function resolveEffectiveThemeSettings(
+  settings?: Partial<Settings> | null,
+  nowMs: number = Date.now(),
+): {
+  preset: ThemePreset;
+  basePreset: ThemePreset;
+  nextPreset: ThemePreset;
+  isAutoSwapped: boolean;
+  intervalDays: number;
+  nextSwapAtMs: number | null;
+  accentColor: string;
+  fontFamily: string;
+} {
+  const basePreset = normalizeThemePreset(settings?.themePreset);
+  const autoSwapEnabled = Boolean(settings?.themeAutoSwapEnabled);
+  const parsedDays = Number(settings?.themeAutoSwapDays);
+  const intervalDays = Number.isFinite(parsedDays)
+    ? Math.max(1, Math.min(365, Math.round(parsedDays)))
+    : 7;
+
+  let activePreset: ThemePreset = basePreset;
+  let nextPreset: ThemePreset =
+    THEME_PRESET_ORDER[
+      (Math.max(0, THEME_PRESET_ORDER.indexOf(basePreset)) + 1) %
+        THEME_PRESET_ORDER.length
+    ];
+  let nextSwapAtMs: number | null = null;
+
+  if (autoSwapEnabled) {
+    const periodMs = intervalDays * MS_PER_DAY;
+    const rawAnchor = settings?.themeAutoSwapAnchor?.trim();
+    const parsedAnchor = rawAnchor ? Date.parse(rawAnchor) : Number.NaN;
+    const hasAnchor = Number.isFinite(parsedAnchor) && parsedAnchor > 0;
+    const elapsedPeriods = hasAnchor
+      ? Math.max(0, Math.floor((nowMs - parsedAnchor) / periodMs))
+      : Math.max(0, Math.floor(nowMs / periodMs));
+
+    const baseIdx = Math.max(0, THEME_PRESET_ORDER.indexOf(basePreset));
+    const activeIdx = (baseIdx + elapsedPeriods) % THEME_PRESET_ORDER.length;
+    const nextIdx = (activeIdx + 1) % THEME_PRESET_ORDER.length;
+
+    activePreset = THEME_PRESET_ORDER[activeIdx];
+    nextPreset = THEME_PRESET_ORDER[nextIdx];
+    nextSwapAtMs = (hasAnchor ? parsedAnchor : 0) + (elapsedPeriods + 1) * periodMs;
+  }
+
+  const isAutoSwapped = activePreset !== basePreset;
+  const activeDefaults = THEME_PRESET_DEFAULTS[activePreset];
+
+  const rawPrimary = settings?.themePrimaryColor?.trim();
+  const accentColor =
+    isAutoSwapped || !rawPrimary || rawPrimary.toLowerCase() === '#6366f1'
+      ? activeDefaults.accentColor
+      : rawPrimary;
+
+  const rawFont = settings?.themeFontFamily?.trim();
+  const fontFamily =
+    isAutoSwapped || !rawFont || rawFont === 'Poppins'
+      ? activeDefaults.fontFamily
+      : rawFont;
+
+  return {
+    preset: activePreset,
+    basePreset,
+    nextPreset,
+    isAutoSwapped,
+    intervalDays,
+    nextSwapAtMs,
+    accentColor,
+    fontFamily,
+  };
+}
+
 export const DESIGN_STUDIO_DEFAULTS: Required<Pick<
   Settings,
   | 'themePreset'
+  | 'themeAutoSwapEnabled'
+  | 'themeAutoSwapDays'
+  | 'themeAutoSwapAnchor'
   | 'heroLayout'
   | 'heroBackgroundEffect'
   | 'heroSecondaryImage'
@@ -336,6 +435,9 @@ export const DESIGN_STUDIO_DEFAULTS: Required<Pick<
   | 'effectIntensity'
 >> = {
   themePreset: 'editorial',
+  themeAutoSwapEnabled: false,
+  themeAutoSwapDays: 7,
+  themeAutoSwapAnchor: '',
   heroLayout: 'editorial',
   heroBackgroundEffect: 'none',
   heroSecondaryImage: '',

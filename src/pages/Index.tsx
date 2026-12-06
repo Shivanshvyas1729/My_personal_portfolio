@@ -11,9 +11,11 @@ import Footer from "@/components/portfolio/Footer";
 import SEO from "@/components/portfolio/SEO";
 import EffectsStage from "@/components/effects/EffectsStage";
 import { useCMSData } from "@/context/CMSContext";
+import { resolveEffectiveThemeSettings } from "@/data/portfolioData";
 
 const Index = () => {
   const settings = useCMSData((d) => d.settings);
+  const effectiveTheme = resolveEffectiveThemeSettings(settings);
 
   return (
     <div className="min-h-dvh bg-background w-full overflow-x-clip flex flex-col relative">
@@ -34,7 +36,7 @@ const Index = () => {
         backgroundEffect="none"
         cursorEffect={settings?.cursorEffect}
         filmGrainEnabled={settings?.filmGrainEnabled}
-        accentColor={settings?.themePrimaryColor}
+        accentColor={effectiveTheme.accentColor}
         intensity={settings?.effectIntensity}
       />
     </div>

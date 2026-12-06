@@ -161,6 +161,9 @@ export const GlobalSettingsSchema = z.object({
 
   // ─── Design Studio & Visual Presets ───
   themePreset: z.enum(['editorial', 'hand-drawn', 'print-editorial', 'observatory']).optional().default('editorial'),
+  themeAutoSwapEnabled: z.boolean().optional().default(false),
+  themeAutoSwapDays: z.number().min(1).max(365).optional().default(7),
+  themeAutoSwapAnchor: z.string().optional().default(''),
   heroLayout: z.enum(['editorial', 'blob-reveal', 'poster-parallax']).optional().default('editorial'),
   heroBackgroundEffect: z.enum(['none', 'liquid-ether', 'lightning', 'tubes', 'contour']).optional().default('none'),
   heroSecondaryImage: z.string().optional().default(''),

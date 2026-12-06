@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { portfolioData as initialData } from "@/data/portfolioData";
+import { portfolioData as initialData, resolveEffectiveThemeSettings } from "@/data/portfolioData";
 import { useCMSData } from "@/context/CMSContext";
 import { ArrowRight, MapPin } from "lucide-react";
 import defaultProfileImg from "@/assets/profile-placeholder.jpg";
@@ -17,7 +17,8 @@ const Hero = () => {
 
   const heroLayout = settings?.heroLayout || "editorial";
   const heroBackgroundEffect = settings?.heroBackgroundEffect || "none";
-  const isHandDrawn = settings?.themePreset === "hand-drawn";
+  const effectiveTheme = resolveEffectiveThemeSettings(settings);
+  const isHandDrawn = effectiveTheme.preset === "hand-drawn";
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const copyParallaxRef = useRef<HTMLDivElement | null>(null);
@@ -166,7 +167,7 @@ const Hero = () => {
         backgroundEffect={heroBackgroundEffect}
         cursorEffect="none"
         filmGrainEnabled={false}
-        accentColor={settings?.themePrimaryColor}
+        accentColor={effectiveTheme.accentColor}
         intensity={settings?.effectIntensity}
         className="absolute inset-0 z-0"
       />

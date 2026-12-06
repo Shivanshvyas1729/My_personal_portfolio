@@ -49,7 +49,7 @@ settings:
   edgeLightsEnabled: false
   smoothScrollEnabled: true
   chatbotWorkMode: "auto"
-  chatbotMaxTokens: 800
+  chatbotMaxTokens: 1050
   chatbotModel: "gpt-4.1-nano"
   chatbotBaseUrl: "https://aicredits.in/v1"
 
@@ -85,6 +85,9 @@ settings:
 
   # Design Studio & Visual Presets
   themePreset: "editorial"
+  themeAutoSwapEnabled: false
+  themeAutoSwapDays: 7
+  themeAutoSwapAnchor: ""
   heroLayout: "editorial"
   heroBackgroundEffect: "none"
   heroSecondaryImage: ""
@@ -166,90 +169,101 @@ education:
 # region SKILLS
 skills:
   categories:
-    - title: "Core AI/ML"
+    - title: Core AI/ML
       items:
-        - "Machine Learning"
-        - "Deep Learning"
-        - "NLP"
-        - "Computer Vision"
-        - "Data Analysis"
-
-    - title: "Advanced AI"
+        - Machine Learning
+        - Deep Learning
+        - NLP
+        - Computer Vision
+        - Data Analysis
+    - title: Advanced AI
       items:
-        - "Generative AI"
-        - "Agentic AI"
-        - "RAG"
-
-    - title: "Tools & Infra"
+        - Generative AI
+        - Agentic AI
+        - RAG
+        - Agentic RAG
+        - MCP
+        - Voice AI engine
+    - title: Tools & Infra
       items:
-        - "Docker"
-        - "Flask"
-        - "FastAPI"
-        - "Git"
-        - "Github"
+        - Docker
+        - Flask
+        - FastAPI
+        - Git
+        - Github
+        - AWS (S3,EC2,IAM,VPC)
 # endregion
 
 # region TECH STACK
 techStack:
   featured:
-    - "Python"
-    - "Scikit-learn"
-    - "TensorFlow"
-    - "PyTorch"
-    - "LangChain"
-    - "Docker"
-    - "FastAPI"
-    - "Streamlit"
-    - "Mlflow"
-    - "RAG"
+    - Python
+    - Scikit-learn
+    - TensorFlow
+    - PyTorch
+    - LangChain
+    - Docker
+    - FastAPI
+    - Streamlit
+    - Mlflow
+    - RAG
 
   all:
-    - "Python"
-    - "Pandas"
-    - "NumPy"
-    - "Scikit-learn"
-    - "TensorFlow"
-    - "PyTorch"
-    - "LangChain"
-    - "MLflow"
-    - "FastAPI"
-    - "Streamlit"
-    - "Docker"
-    - "MySQL"
-    - "MongoDB"
-    - "Git"
-    - "GitHub"
-    - "AWS"
+    - Python
+    - Pandas
+    - NumPy
+    - Scikit-learn
+    - TensorFlow
+    - PyTorch
+    - LangChain
+    - MLflow
+    - FastAPI
+    - Streamlit
+    - Docker
+    - MySQL
+    - MongoDB
+    - Git
+    - GitHub
+    - AWS
+    - "Agentic AI "
   connections:
-    - [ "Python", "PyTorch" ]
-    - [ "PyTorch", "TensorFlow" ]
-    - [ "TensorFlow", "Scikit-learn" ]
-    - [ "LangChain", "FastAPI" ]
-    - [ "FastAPI", "Docker" ]
+    - - Python
+      - PyTorch
+    - - PyTorch
+      - TensorFlow
+    - - TensorFlow
+      - Scikit-learn
+    - - LangChain
+      - FastAPI
+    - - FastAPI
+      - Docker
 # endregion
 
 # region SERVICES
 services:
-  - title: "Production AI & ML Pipelines"
-    description: "Data preprocessing, model training, validation, and telemetry-backed inference APIs built with PyTorch, Scikit-learn, and FastAPI."
+  - title: "AI & ML Solutions"
+    description: "End-to-end intelligent systems"
     icon: "Brain"
 
-  - title: "Voice Agents & RAG Architecture"
-    description: "Sub-second streaming voice assistants and hybrid vector retrieval systems using Pipecat, Groq, MongoDB Atlas, and ChromaDB."
-    icon: "Sparkles"
-
-  - title: "Applied Data Science & Evaluation"
-    description: "Feature engineering, experiment tracking with MLflow, latency profiling, and measurable model evaluation workflows."
+  - title: "Data Science Projects"
+    description: "Analysis, modeling, visualization"
     icon: "BarChart3"
 
-  - title: "Containerized Deployment & Automation"
-    description: "Dockerized microservices, WebSocket streaming backends, and CI-ready deployments across AWS ECS, Render, and Vercel."
+  - title: "Generative AI Apps"
+    description: "RAG, chatbots, LLM apps"
+    icon: "Sparkles"
+
+  - title: "Intelligent Automation"
+    description: "AI-driven workflows"
     icon: "Zap"
 # endregion
 
 # region RESUME
 resume:
-  url: ""
-  categories: []
+  url: "https://drive.google.com/file/d/1LAb7qi7HABGXJCK47rMIF4hp6YMyVoRZ/view?usp=sharing"
+  categories:
+    - name: AI Engineer
+      url: https://drive.google.com/file/d/1LAb7qi7HABGXJCK47rMIF4hp6YMyVoRZ/view?usp=sharing
+      visible: true
 
 # endregion

@@ -2,7 +2,13 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { portfolioData as basePortfolioData, type PortfolioData, type Settings } from "@/data/portfolioData";
+import {
+  portfolioData as basePortfolioData,
+  resolveEffectiveThemeSettings,
+  THEME_PRESET_DEFAULTS,
+  type PortfolioData,
+  type Settings,
+} from "@/data/portfolioData";
 
 let mockCMSState: PortfolioData = structuredClone(basePortfolioData);
 
@@ -51,6 +57,7 @@ import About from "@/components/portfolio/About";
 import Experience from "@/components/portfolio/Experience";
 import Education from "@/components/portfolio/Education";
 import Index from "@/pages/Index";
+import { DesignStudioPanel } from "@/components/cms/DesignStudioPanel";
 
 type IOEntryCallback = (
   entries: IntersectionObserverEntry[],
@@ -655,6 +662,101 @@ describe("Design Studio Portfolio Layouts & Components", () => {
         expect(container.querySelector('[data-testid="effects-film-grain"]')).toBeInTheDocument();
         expect(container.querySelector("canvas")).toBeInTheDocument();
       });
+    });
+  });
+
+  describe("Theme Auto-Swap & Preset Defaults", () => {
+    it("rotates cleanly across all 4 presets every 7 days by default and supports custom day intervals", () => {
+      const anchorIso = "2026-01-01T00:00:00.000Z";
+      const anchorMs = Date.parse(anchorIso);
+      const dayMs = 86_400_000;
+
+      const baseSettings: Partial<Settings> = {
+        themePreset: "editorial",
+        themeAutoSwapEnabled: true,
+        themeAutoSwapAnchor: anchorIso,
+        themePrimaryColor: "#2563eb",
+        themeFontFamily: "Inter",
+      };
+
+      // Day 0 keeps base preset + custom appearance
+      const day0 = resolveEffectiveThemeSettings(baseSettings, anchorMs);
+      expect(day0.preset).toBe("editorial");
+      expect(day0.intervalDays).toBe(7);
+      expect(day0.accentColor).toBe("#2563eb");
+      expect(day0.fontFamily).toBe("Inter");
+
+      // Day 7 swaps to hand-drawn with its signature default colors & font
+      const day7 = resolveEffectiveThemeSettings(baseSettings, anchorMs + 7 * dayMs);
+      expect(day7.preset).toBe("hand-drawn");
+      expect(day7.accentColor).toBe(THEME_PRESET_DEFAULTS["hand-drawn"].accentColor);
+      expect(day7.fontFamily).toBe(THEME_PRESET_DEFAULTS["hand-drawn"].fontFamily);
+
+      // Day 14 swaps to print-editorial
+      const day14 = resolveEffectiveThemeSettings(baseSettings, anchorMs + 14 * dayMs);
+      expect(day14.preset).toBe("print-editorial");
+      expect(day14.accentColor).toBe(THEME_PRESET_DEFAULTS["print-editorial"].accentColor);
+      expect(day14.fontFamily).toBe(THEME_PRESET_DEFAULTS["print-editorial"].fontFamily);
+
+      // Day 21 swaps to observatory
+      const day21 = resolveEffectiveThemeSettings(baseSettings, anchorMs + 21 * dayMs);
+      expect(day21.preset).toBe("observatory");
+      expect(day21.accentColor).toBe(THEME_PRESET_DEFAULTS.observatory.accentColor);
+      expect(day21.fontFamily).toBe(THEME_PRESET_DEFAULTS.observatory.fontFamily);
+
+      // Day 28 wraps back to editorial
+      const day28 = resolveEffectiveThemeSettings(baseSettings, anchorMs + 28 * dayMs);
+      expect(day28.preset).toBe("editorial");
+
+      // Custom 3-day interval rotates on day 3
+      const custom3d = resolveEffectiveThemeSettings(
+        { ...baseSettings, themeAutoSwapDays: 3 },
+        anchorMs + 3 * dayMs
+      );
+      expect(custom3d.preset).toBe("hand-drawn");
+      expect(custom3d.intervalDays).toBe(3);
+    });
+
+    it("renders Auto-Swap toggle, 7-day default interval editor, and preset default sync inside DesignStudioPanel", () => {
+      const onUpdate = vi.fn();
+      render(
+        <DesignStudioPanel
+          settings={{ themePreset: "editorial", themeAutoSwapEnabled: false }}
+          onUpdate={onUpdate}
+          onResetDesignDefaults={vi.fn()}
+        />
+      );
+
+      // Expand accordion
+      fireEvent.click(screen.getByRole("button", { name: /Design Studio/i }));
+
+      // Toggle Auto-Swap On
+      const autoSwapBtn = screen.getByRole("button", { name: /Auto-Swap: Off/i });
+      fireEvent.click(autoSwapBtn);
+      expect(onUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          themeAutoSwapEnabled: true,
+          themeAutoSwapDays: 7,
+        })
+      );
+
+      // Update interval days input (defaults to 7)
+      const daysInput = screen.getByLabelText(/Swap every/i) as HTMLInputElement;
+      expect(daysInput.value).toBe("7");
+      fireEvent.change(daysInput, { target: { value: "14" } });
+      expect(onUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ themeAutoSwapDays: 14 })
+      );
+
+      // Selecting Print Editorial automatically sets its Crimson + Anton defaults
+      fireEvent.click(screen.getByRole("button", { name: /Warm Print Editorial/i }));
+      expect(onUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          themePreset: "print-editorial",
+          themePrimaryColor: THEME_PRESET_DEFAULTS["print-editorial"].accentColor,
+          themeFontFamily: THEME_PRESET_DEFAULTS["print-editorial"].fontFamily,
+        })
+      );
     });
   });
 });

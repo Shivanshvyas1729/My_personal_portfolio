@@ -8,7 +8,7 @@ import { ThemeProvider, useTheme } from "@/hooks/useTheme";
 import { hexToHslString } from "@/lib/themeSetup";
 import { AuthProvider } from "./hooks/useAuth";
 import { CMSProvider, useCMSData } from "./context/CMSContext";
-import { THEME_PRESET_DEFAULTS, type ThemePreset } from "./data/portfolioData";
+import { resolveEffectiveThemeSettings, THEME_PRESET_DEFAULTS, type ThemePreset } from "./data/portfolioData";
 import IntroTransition from "./components/portfolio/IntroTransition";
 import ChatAssistant from "./components/portfolio/ChatAssistant";
 import { AdminAuth } from "./components/blog/AdminAuth";
@@ -51,13 +51,29 @@ function AppShell() {
   const isHomePage = location.pathname === "/";
   const isAdminRoute = location.pathname === "/admin";
 
-  const rawPreset = settings?.themePreset;
-  const activePreset: ThemePreset =
-    rawPreset === "hand-drawn" ||
-    rawPreset === "print-editorial" ||
-    rawPreset === "observatory"
-      ? rawPreset
-      : "editorial";
+  const [swapTick, setSwapTick] = useState(0);
+  const effectiveTheme = resolveEffectiveThemeSettings(settings);
+  const activePreset: ThemePreset = effectiveTheme.preset;
+  const presetDefaults = THEME_PRESET_DEFAULTS[activePreset];
+
+  // Re-evaluate auto-swap schedule on interval boundary or when tab wakes up
+  useEffect(() => {
+    void swapTick;
+    if (!effectiveTheme.nextSwapAtMs) return;
+    const delayMs = Math.max(
+      1000,
+      Math.min(effectiveTheme.nextSwapAtMs - Date.now() + 500, 2_147_483_000),
+    );
+    const timer = window.setTimeout(() => setSwapTick((n) => n + 1), delayMs);
+    const onVisibility = () => {
+      if (!document.hidden) setSwapTick((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [effectiveTheme.nextSwapAtMs, swapTick]);
 
   const handleIntroComplete = useCallback(() => {
     setShowIntro(false);
@@ -86,16 +102,10 @@ function AppShell() {
     };
   }, [smoothScrollEnabled]);
 
-  const presetDefaults = THEME_PRESET_DEFAULTS[activePreset];
-
-  // Apply custom Appearance & Typography overrides cleanly on top of any active Theme Preset
+  // Apply Appearance & Typography overrides (or auto-swapped preset signature defaults)
   const themeShellStyle = (() => {
     const vars: Record<string, string> = {};
-    const rawPrimary = settings?.themePrimaryColor?.trim();
-    const effectivePrimary =
-      rawPrimary && rawPrimary.toLowerCase() !== "#6366f1"
-        ? rawPrimary
-        : presetDefaults.accentColor;
+    const effectivePrimary = effectiveTheme.accentColor;
 
     if (
       activePreset === "editorial" ||
@@ -117,7 +127,7 @@ function AppShell() {
       }
     }
 
-    const rawFont = settings?.themeFontFamily?.trim();
+    const rawFont = effectiveTheme.fontFamily;
     if (
       rawFont &&
       rawFont !== "Poppins" &&
@@ -167,7 +177,7 @@ function AppShell() {
     }
 
     const dynamicFontLinkId = "dynamic-theme-font";
-    const fontName = settings?.themeFontFamily?.trim();
+    const fontName = effectiveTheme.fontFamily;
     if (fontName && fontName !== "Poppins" && Boolean(styleRecord["--font-heading"])) {
       let linkElement = document.getElementById(dynamicFontLinkId) as HTMLLinkElement | null;
       if (!linkElement) {
@@ -183,7 +193,7 @@ function AppShell() {
     } else {
       document.getElementById(dynamicFontLinkId)?.remove();
     }
-  }, [settings, theme, activePreset, themeShellStyle]);
+  }, [settings, theme, activePreset, themeShellStyle, effectiveTheme.fontFamily]);
 
   return (
     <>
