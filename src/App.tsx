@@ -31,6 +31,16 @@ const PRESET_FONT_URLS: Partial<Record<ThemePreset, string>> = {
     "https://fonts.googleapis.com/css2?family=Anton&family=Martian+Mono:wght@400;500;600;700&display=swap",
   observatory:
     "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap",
+  kilnwave:
+    "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@300;400&display=swap",
+  neobrutal:
+    "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700;800&display=swap",
+  softly:
+    "https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Reenie+Beanie&display=swap",
+  "obsidian-lime":
+    "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap",
+  "super-editorial":
+    "https://fonts.googleapis.com/css2?family=League+Spartan:wght@500;700;800;900&display=swap",
 };
 
 const PageLoader = () => (

@@ -1,6 +1,8 @@
-import React, { useId, useState } from 'react';
-import { AlertTriangle, ChevronDown, Palette, RefreshCw, RotateCcw } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
+import { AlertTriangle, ChevronDown, Loader2, Palette, RefreshCw, RotateCcw, Upload } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useCloudinary } from '@/hooks/useCloudinary';
 import {
   DESIGN_STUDIO_DEFAULTS,
   THEME_PRESET_DEFAULTS,
@@ -71,6 +73,46 @@ const THEME_PRESETS: readonly ThemePresetMeta[] = [
     contrastNote: 'Deep Navy #0B2030 / Warm Sand · Coral #C64A32.',
     swatches: ['#0B2030', '#EFDFC5', '#C64A32'],
   },
+  {
+    id: 'kilnwave',
+    badge: 'Kilnwave Void',
+    title: 'Kilnwave Generated Light',
+    fonts: 'Inter 300 · JetBrains Mono',
+    contrastNote: 'Near-black #0A0A0A · Hairlines & Indigo #6366F1 0px.',
+    swatches: ['#0A0A0A', '#18181B', '#6366F1'],
+  },
+  {
+    id: 'neobrutal',
+    badge: 'Neo-Brutal',
+    title: 'Neo-Brutalist Yellow',
+    fonts: 'Space Grotesk · Heavy Ink',
+    contrastNote: 'Yellow #FFE17C · Sage #B7C6C2 · 2px hard press shadows.',
+    swatches: ['#FFE17C', '#171E19', '#B7C6C2'],
+  },
+  {
+    id: 'softly',
+    badge: 'Softly',
+    title: 'Softly Analog Wellness',
+    fonts: 'Outfit · Reenie Beanie',
+    contrastNote: 'Alabaster #FDFCF8 · Sage & Coral Peach rounded pills.',
+    swatches: ['#FDFCF8', '#E8EFE8', '#FFB7B2'],
+  },
+  {
+    id: 'obsidian-lime',
+    badge: 'Obsidian Lime',
+    title: 'Obsidian & Lime Glass',
+    fonts: 'Space Grotesk · JetBrains Mono',
+    contrastNote: 'Obsidian #0C0C0C · 16px glass blur & Neon Lime #CCFF00.',
+    swatches: ['#0C0C0C', '#1E1E1E', '#CCFF00'],
+  },
+  {
+    id: 'super-editorial',
+    badge: 'Super Editorial',
+    title: 'Luxury Geometric Press',
+    fonts: 'League Spartan · Dusty Rose',
+    contrastNote: 'Ivory #FDF8F3 · Charcoal #262626 & Rose #E4A4BD.',
+    swatches: ['#FDF8F3', '#262626', '#E4A4BD'],
+  },
 ];
 
 const HERO_LAYOUT_OPTIONS: readonly OptionItem<HeroLayout>[] = [
@@ -85,6 +127,7 @@ const HERO_BG_EFFECT_OPTIONS: readonly OptionItem<HeroBackgroundEffect>[] = [
   { id: 'lightning', label: 'Lightning', note: 'Plasma electric arc' },
   { id: 'tubes', label: 'Tubes', note: '3D neon splines' },
   { id: 'contour', label: 'Contour', note: '2D wave isolines' },
+  { id: 'kilnwave-ribbons', label: 'Shader Ribbons', note: 'Additive sine light bands' },
 ];
 
 const PROJECTS_LAYOUT_OPTIONS: readonly OptionItem<ProjectsLayout>[] = [
@@ -178,6 +221,8 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
   const panelId = useId();
   const secondaryImgId = useId();
   const secondaryImgHintId = useId();
+  const secondaryFileInputRef = useRef<HTMLInputElement | null>(null);
+  const { uploadMedia, isUploading, progress } = useCloudinary();
   const bgWarningId = useId();
   const filmGrainId = useId();
   const intensityId = useId();
@@ -486,23 +531,62 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
             />
 
             {heroLayout === 'blob-reveal' && (
-              <div className="p-3 rounded-md border border-border bg-secondary/30 space-y-1.5">
+              <div className="p-3 rounded-md border border-border bg-secondary/30 space-y-2">
                 <label
                   htmlFor={secondaryImgId}
                   className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground block"
                 >
                   Alternate Portrait URL (Blob Reveal)
                 </label>
-                <input
-                  id={secondaryImgId}
-                  type="text"
-                  inputMode="url"
-                  value={heroSecondaryImage}
-                  onChange={(e) => update('heroSecondaryImage', e.target.value)}
-                  aria-describedby={secondaryImgHintId}
-                  placeholder="https://... or /images/portrait-alt.webp"
-                  className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    id={secondaryImgId}
+                    type="text"
+                    inputMode="url"
+                    value={heroSecondaryImage}
+                    onChange={(e) => update('heroSecondaryImage', e.target.value)}
+                    aria-describedby={secondaryImgHintId}
+                    placeholder="https://... or upload via Cloudinary"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                  <input
+                    ref={secondaryFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        const result = await uploadMedia(file);
+                        update('heroSecondaryImage', result.secureUrl);
+                        toast.success('Alternate portrait uploaded to Cloudinary');
+                      } catch {
+                        // Error toast handled inside useCloudinary
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={isUploading}
+                    onClick={() => secondaryFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-border bg-background hover:bg-secondary text-xs font-medium text-foreground transition-colors shrink-0 disabled:opacity-50"
+                    title="Upload alternate portrait photo directly to Cloudinary"
+                  >
+                    {isUploading ? (
+                      <>
+                        <Loader2 size={13} className="animate-spin text-primary" />
+                        <span className="tabular-nums">{progress}%</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={13} className="text-primary" />
+                        Upload
+                      </>
+                    )}
+                  </button>
+                </div>
                 <p id={secondaryImgHintId} className="text-[11px] text-pretty text-muted-foreground">
                   Optional alternate portrait revealed beneath the cursor mask in Blob Reveal mode. Saved to <code className="bg-muted px-1 rounded">settings.heroSecondaryImage</code> in <code className="bg-muted px-1 rounded">src/data/portfolio.yaml</code>.
                 </p>

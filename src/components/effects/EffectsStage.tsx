@@ -14,7 +14,8 @@ export type BackgroundEffectType =
   | "liquid-ether"
   | "lightning"
   | "tubes"
-  | "contour";
+  | "contour"
+  | "kilnwave-ribbons";
 
 export type CursorEffectType = "none" | "ribbons";
 
@@ -31,6 +32,7 @@ const LiquidEtherBackground = lazy(() => import("./LiquidEtherBackground"));
 const LightningBackground = lazy(() => import("./LightningBackground"));
 const TubesBackground = lazy(() => import("./TubesBackground"));
 const ContourWaveCanvas = lazy(() => import("./ContourWaveCanvas"));
+const KilnwaveRibbonsBackground = lazy(() => import("./KilnwaveRibbonsBackground"));
 const RibbonsCursor = lazy(() => import("./RibbonsCursor"));
 
 interface EffectsErrorBoundaryProps {
@@ -111,6 +113,13 @@ function EffectsStage({
       case "contour":
         return (
           <ContourWaveCanvas accentColor={accentColor} intensity={intensity} />
+        );
+      case "kilnwave-ribbons":
+        return (
+          <KilnwaveRibbonsBackground
+            accentColor={accentColor}
+            intensity={intensity}
+          />
         );
       case "none":
       default:

@@ -379,6 +379,227 @@
   }
 }
 
+/* ─── Kilnwave Void & Indigo ─── */
+.portfolio-theme-shell[data-preset="kilnwave"] {
+  --background: 240 6% 4%;
+  --foreground: 0 0% 100%;
+  --card: 240 6% 6%;
+  --card-foreground: 0 0% 100%;
+  --popover: 240 6% 9%;
+  --popover-foreground: 0 0% 100%;
+  --primary: 239 84% 67%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 240 5% 11%;
+  --secondary-foreground: 0 0% 96%;
+  --muted: 240 5% 11%;
+  --muted-foreground: 240 5% 55%;
+  --accent: 239 84% 67%;
+  --accent-foreground: 0 0% 100%;
+  --border: 0 0% 100% / 0.1;
+  --input: 0 0% 100% / 0.12;
+  --ring: 239 84% 67%;
+  --radius: 0px;
+  --font-heading: "Inter", "Plus Jakarta Sans", sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  color-scheme: dark;
+  font-family: var(--font-body);
+}
+
+.portfolio-theme-shell[data-preset="kilnwave"] :is(h1, h2, h3, h4, h5, h6, .font-heading) {
+  font-family: var(--font-heading);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+}
+
+.portfolio-theme-shell[data-preset="kilnwave"] :is(.editorial-surface, .editorial-surface-hover, .glass-card, .glass-card-hover) {
+  border-radius: 0px;
+  border-width: 1px;
+  box-shadow: none;
+}
+
+/* ─── Neo-Brutalist Yellow & Hard Ink ─── */
+.portfolio-theme-shell[data-preset="neobrutal"] {
+  --background: 46 100% 74%;
+  --foreground: 140 14% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 0%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 0%;
+  --primary: 140 14% 11%;
+  --primary-foreground: 46 100% 74%;
+  --secondary: 164 12% 75%;
+  --secondary-foreground: 0 0% 0%;
+  --muted: 164 12% 80%;
+  --muted-foreground: 140 10% 24%;
+  --accent: 164 12% 75%;
+  --accent-foreground: 0 0% 0%;
+  --border: 0 0% 0%;
+  --input: 0 0% 0%;
+  --ring: 0 0% 0%;
+  --radius: 0.75rem;
+  --font-heading: "Space Grotesk", sans-serif;
+  --font-body: "Space Grotesk", system-ui, sans-serif;
+  color-scheme: light;
+  background-color: hsl(var(--background));
+  background-image: radial-gradient(rgba(0, 0, 0, 0.1) 1px, transparent 1px);
+  background-size: 32px 32px;
+  font-family: var(--font-body);
+}
+
+.portfolio-theme-shell[data-preset="neobrutal"] > .bg-background {
+  background-color: transparent;
+}
+
+.portfolio-theme-shell[data-preset="neobrutal"] :is(h1, h2, h3, h4, h5, h6, .font-heading) {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.portfolio-theme-shell[data-preset="neobrutal"] :is(.editorial-surface, .editorial-surface-hover, .glass-card, .glass-card-hover) {
+  border-width: 2px;
+  border-color: #000000;
+  box-shadow: 4px 4px 0px 0px #000000;
+  border-radius: 0.75rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portfolio-theme-shell[data-preset="neobrutal"] :is(.editorial-surface-hover, .glass-card-hover):hover {
+    transform: translate(3px, 3px);
+    box-shadow: 1px 1px 0px 0px #000000;
+  }
+}
+
+/* ─── Softly Analog Wellness ─── */
+.portfolio-theme-shell[data-preset="softly"] {
+  --background: 45 45% 98%;
+  --foreground: 24 10% 15%;
+  --card: 0 0% 100%;
+  --card-foreground: 24 10% 15%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 24 10% 15%;
+  --primary: 4 70% 68%;
+  --primary-foreground: 24 10% 15%;
+  --secondary: 120 18% 92%;
+  --secondary-foreground: 24 10% 18%;
+  --muted: 256 26% 94%;
+  --muted-foreground: 24 5% 45%;
+  --accent: 4 100% 85%;
+  --accent-foreground: 24 10% 15%;
+  --border: 30 12% 88%;
+  --input: 30 12% 86%;
+  --ring: 4 70% 68%;
+  --radius: 1.5rem;
+  --font-heading: "Outfit", "Plus Jakarta Sans", sans-serif;
+  --font-body: "Outfit", system-ui, sans-serif;
+  color-scheme: light;
+  font-family: var(--font-body);
+}
+
+.portfolio-theme-shell[data-preset="softly"] :is(h1, h2, h3, h4, h5, h6, .font-heading) {
+  font-family: var(--font-heading);
+  letter-spacing: -0.025em;
+}
+
+.portfolio-theme-shell[data-preset="softly"] :is(.editorial-surface, .editorial-surface-hover, .glass-card, .glass-card-hover) {
+  border-radius: 1.5rem;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+}
+
+/* ─── Obsidian & Lime Cyber Glass ─── */
+.portfolio-theme-shell[data-preset="obsidian-lime"] {
+  --background: 0 0% 4.5%;
+  --foreground: 0 0% 92%;
+  --card: 0 0% 7%;
+  --card-foreground: 0 0% 92%;
+  --popover: 0 0% 8%;
+  --popover-foreground: 0 0% 92%;
+  --primary: 72 100% 50%;
+  --primary-foreground: 0 0% 0%;
+  --secondary: 0 0% 10%;
+  --secondary-foreground: 0 0% 90%;
+  --muted: 0 0% 11%;
+  --muted-foreground: 0 0% 62%;
+  --accent: 160 84% 39%;
+  --accent-foreground: 0 0% 100%;
+  --border: 0 0% 100% / 0.1;
+  --input: 0 0% 100% / 0.12;
+  --ring: 72 100% 50%;
+  --radius: 1.5rem;
+  --font-heading: "Space Grotesk", sans-serif;
+  --font-body: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  color-scheme: dark;
+  background-color: #0c0c0c;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+  font-family: var(--font-body);
+}
+
+.portfolio-theme-shell[data-preset="obsidian-lime"] > .bg-background {
+  background-color: transparent;
+}
+
+.portfolio-theme-shell[data-preset="obsidian-lime"] :is(h1, h2, h3, h4, h5, h6, .font-heading) {
+  font-family: var(--font-heading);
+  letter-spacing: -0.04em;
+}
+
+.portfolio-theme-shell[data-preset="obsidian-lime"] :is(.editorial-surface, .editorial-surface-hover, .glass-card, .glass-card-hover) {
+  background-color: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(16px);
+  border-color: rgba(255, 255, 255, 0.1);
+  border-radius: 1.5rem;
+}
+
+/* ─── Super Luxury Geometric Editorial ─── */
+.portfolio-theme-shell[data-preset="super-editorial"] {
+  --background: 30 56% 97%;
+  --foreground: 0 0% 15%;
+  --card: 30 31% 94%;
+  --card-foreground: 0 0% 15%;
+  --popover: 30 56% 97%;
+  --popover-foreground: 0 0% 15%;
+  --primary: 336 55% 77%;
+  --primary-foreground: 0 0% 15%;
+  --secondary: 30 25% 91%;
+  --secondary-foreground: 0 0% 15%;
+  --muted: 30 22% 90%;
+  --muted-foreground: 0 0% 40%;
+  --accent: 336 55% 77%;
+  --accent-foreground: 0 0% 15%;
+  --border: 0 0% 15% / 0.15;
+  --input: 0 0% 15% / 0.2;
+  --ring: 336 55% 77%;
+  --radius: 1rem;
+  --font-heading: "League Spartan", "Plus Jakarta Sans", sans-serif;
+  --font-body: "League Spartan", system-ui, sans-serif;
+  color-scheme: light;
+  font-family: var(--font-body);
+}
+
+.portfolio-theme-shell[data-preset="super-editorial"] :is(h1, h2, h3, h4, h5, h6, .font-heading) {
+  font-family: var(--font-heading);
+  letter-spacing: -0.025em;
+}
+
+.portfolio-theme-shell[data-preset="super-editorial"] :is(.editorial-surface, .editorial-surface-hover, .glass-card, .glass-card-hover) {
+  border-radius: 1rem;
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.4s ease;
+}
+
+.portfolio-theme-shell[data-preset="super-editorial"] img {
+  filter: grayscale(100%);
+  transition: filter 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.portfolio-theme-shell[data-preset="super-editorial"] :is(article:hover img, section:hover img) {
+  filter: grayscale(0%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

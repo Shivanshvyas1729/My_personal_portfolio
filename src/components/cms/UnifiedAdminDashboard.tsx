@@ -544,6 +544,115 @@ const getAppearancePreviewTheme = (settings: Record<string, any>, isDark: boolea
     };
   }
 
+  if (preset === 'kilnwave') {
+    return {
+      presetLabel: 'Kilnwave Void',
+      modeLabel: 'Dark · Hairline',
+      surfaceBg: '#0A0A0A',
+      cardBg: '#0F0F11',
+      ink: '#FFFFFF',
+      muted: '#71717A',
+      borderClr: 'rgba(255,255,255,0.12)',
+      accentHex: customAccent,
+      accentText: getContrastTextForHex(customAccent),
+      fontName: effectiveFont,
+      bodyFontName: 'Inter',
+      monoFontName: 'JetBrains Mono',
+      fontHref: `${dynamicFontHref}&family=Inter:wght@300;400`,
+      borderRadius: '0px',
+      borderWidth: '1px',
+      cardShadow: 'none',
+    };
+  }
+
+  if (preset === 'neobrutal') {
+    return {
+      presetLabel: 'Neo-Brutal',
+      modeLabel: 'Light · Yellow',
+      surfaceBg: '#FFE17C',
+      surfacePattern: 'radial-gradient(rgba(0,0,0,0.12) 1px, transparent 1px)',
+      surfacePatternSize: '14px 14px',
+      cardBg: '#FFFFFF',
+      ink: '#000000',
+      muted: '#27272A',
+      borderClr: '#000000',
+      accentHex: customAccent,
+      accentText: getContrastTextForHex(customAccent),
+      fontName: effectiveFont,
+      bodyFontName: 'Space Grotesk',
+      monoFontName: 'JetBrains Mono',
+      fontHref: `${dynamicFontHref}&family=Space+Grotesk:wght@500;700`,
+      borderRadius: '10px',
+      borderWidth: '2px',
+      cardShadow: '4px 4px 0px 0px #000000',
+    };
+  }
+
+  if (preset === 'softly') {
+    return {
+      presetLabel: 'Softly',
+      modeLabel: 'Light · Warm Stone',
+      surfaceBg: '#FDFCF8',
+      cardBg: '#E8EFE8',
+      ink: '#292524',
+      muted: '#78716C',
+      borderClr: '#E7E5E4',
+      accentHex: customAccent,
+      accentText: getContrastTextForHex(customAccent),
+      fontName: effectiveFont,
+      bodyFontName: 'Outfit',
+      monoFontName: 'Reenie Beanie',
+      fontHref: `${dynamicFontHref}&family=Outfit:wght@400;600&family=Reenie+Beanie`,
+      borderRadius: '16px',
+      borderWidth: '1px',
+      cardShadow: '0 4px 18px -2px rgba(0,0,0,0.06)',
+    };
+  }
+
+  if (preset === 'obsidian-lime') {
+    return {
+      presetLabel: 'Obsidian Lime',
+      modeLabel: 'Dark · Glass',
+      surfaceBg: '#0C0C0C',
+      surfacePattern: 'linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)',
+      surfacePatternSize: '20px 20px',
+      cardBg: 'rgba(255,255,255,0.04)',
+      ink: '#EBEBEB',
+      muted: '#9CA3AF',
+      borderClr: 'rgba(255,255,255,0.14)',
+      accentHex: customAccent,
+      accentText: getContrastTextForHex(customAccent),
+      fontName: effectiveFont,
+      bodyFontName: 'Space Grotesk',
+      monoFontName: 'JetBrains Mono',
+      fontHref: `${dynamicFontHref}&family=Space+Grotesk:wght@400;700`,
+      borderRadius: '16px',
+      borderWidth: '1px',
+      cardShadow: 'none',
+    };
+  }
+
+  if (preset === 'super-editorial') {
+    return {
+      presetLabel: 'Super Editorial',
+      modeLabel: 'Light · Ivory',
+      surfaceBg: '#FDF8F3',
+      cardBg: '#F5F0EB',
+      ink: '#262626',
+      muted: '#57534E',
+      borderClr: 'rgba(38,38,38,0.15)',
+      accentHex: customAccent,
+      accentText: getContrastTextForHex(customAccent),
+      fontName: effectiveFont,
+      bodyFontName: 'League Spartan',
+      monoFontName: 'JetBrains Mono',
+      fontHref: `${dynamicFontHref}&family=League+Spartan:wght@500;700;900`,
+      borderRadius: '12px',
+      borderWidth: '1px',
+      cardShadow: 'none',
+    };
+  }
+
   return {
     presetLabel: 'Editorial',
     modeLabel: isDark ? 'Dark' : 'Light',

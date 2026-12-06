@@ -704,9 +704,12 @@ describe("Design Studio Portfolio Layouts & Components", () => {
       expect(day21.accentColor).toBe(THEME_PRESET_DEFAULTS.observatory.accentColor);
       expect(day21.fontFamily).toBe(THEME_PRESET_DEFAULTS.observatory.fontFamily);
 
-      // Day 28 wraps back to editorial
+      // Day 28 advances to kilnwave and day 63 wraps across all 9 presets back to editorial
       const day28 = resolveEffectiveThemeSettings(baseSettings, anchorMs + 28 * dayMs);
-      expect(day28.preset).toBe("editorial");
+      expect(day28.preset).toBe("kilnwave");
+
+      const day63 = resolveEffectiveThemeSettings(baseSettings, anchorMs + 63 * dayMs);
+      expect(day63.preset).toBe("editorial");
 
       // Custom 3-day interval rotates on day 3
       const custom3d = resolveEffectiveThemeSettings(

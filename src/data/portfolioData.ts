@@ -110,9 +110,24 @@ export interface Project {
   }>;
 }
 
-export type ThemePreset = 'editorial' | 'hand-drawn' | 'print-editorial' | 'observatory';
+export type ThemePreset =
+  | 'editorial'
+  | 'hand-drawn'
+  | 'print-editorial'
+  | 'observatory'
+  | 'kilnwave'
+  | 'neobrutal'
+  | 'softly'
+  | 'obsidian-lime'
+  | 'super-editorial';
 export type HeroLayout = 'editorial' | 'blob-reveal' | 'poster-parallax';
-export type HeroBackgroundEffect = 'none' | 'liquid-ether' | 'lightning' | 'tubes' | 'contour';
+export type HeroBackgroundEffect =
+  | 'none'
+  | 'liquid-ether'
+  | 'lightning'
+  | 'tubes'
+  | 'contour'
+  | 'kilnwave-ribbons';
 export type ProjectsLayout = 'grid' | 'stacking-cards' | 'horizontal-rail';
 export type TimelineLayout = 'rows' | 'dock-magnifier' | 'observatory-starfield';
 export type AboutLayout = 'editorial' | 'clip-manifesto';
@@ -323,6 +338,31 @@ export const THEME_PRESET_DEFAULTS: Record<
     accentLabel: 'Coral',
     fontFamily: 'Archivo',
   },
+  kilnwave: {
+    accentColor: '#6366F1',
+    accentLabel: 'Indigo',
+    fontFamily: 'Inter',
+  },
+  neobrutal: {
+    accentColor: '#171E19',
+    accentLabel: 'Ink',
+    fontFamily: 'Space Grotesk',
+  },
+  softly: {
+    accentColor: '#E57A73',
+    accentLabel: 'Peach Coral',
+    fontFamily: 'Outfit',
+  },
+  'obsidian-lime': {
+    accentColor: '#CCFF00',
+    accentLabel: 'Neon Lime',
+    fontFamily: 'Space Grotesk',
+  },
+  'super-editorial': {
+    accentColor: '#E4A4BD',
+    accentLabel: 'Dusty Rose',
+    fontFamily: 'League Spartan',
+  },
 };
 
 export const THEME_PRESET_ORDER: readonly ThemePreset[] = [
@@ -330,6 +370,11 @@ export const THEME_PRESET_ORDER: readonly ThemePreset[] = [
   'hand-drawn',
   'print-editorial',
   'observatory',
+  'kilnwave',
+  'neobrutal',
+  'softly',
+  'obsidian-lime',
+  'super-editorial',
 ];
 
 const MS_PER_DAY = 86_400_000;
@@ -338,7 +383,12 @@ export function normalizeThemePreset(raw?: string | null): ThemePreset {
   if (
     raw === 'hand-drawn' ||
     raw === 'print-editorial' ||
-    raw === 'observatory'
+    raw === 'observatory' ||
+    raw === 'kilnwave' ||
+    raw === 'neobrutal' ||
+    raw === 'softly' ||
+    raw === 'obsidian-lime' ||
+    raw === 'super-editorial'
   ) {
     return raw;
   }
