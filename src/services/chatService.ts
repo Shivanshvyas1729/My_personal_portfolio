@@ -1,74 +1,104 @@
 import { portfolioData } from "@/data/portfolioData";
 import { logger } from "@/utils/logger";
 import { logger as auditLogger } from "@/lib/logger";
-import { getRAGResponse, type ChatTurn } from "./ragService";
+import { getRAGResponse, streamBufferedText, type ChatTurn } from "./ragService";
 
 export type { ChatTurn };
 
-// ============================================================
-// MOCK / OFFLINE ASSISTANT (instant fallback when API key/network is unavailable)
-// ============================================================
-const mockAI = async (message: string): Promise<string> => {
-  await new Promise((r) => setTimeout(r, 180));
+function formatProjectBullet(p: any): string {
+  const desc = String(p?.description || "").trim();
+  const shortDesc = desc.length > 165 ? `${desc.slice(0, 162).trimEnd()}...` : desc;
+  const links = [
+    p?.github && p.github !== "#" ? `[GitHub](${p.github})` : "",
+    p?.live && p.live !== "#" ? `[Live Demo](${p.live})` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return `- **${p?.title || "Project"}** — ${shortDesc}${links ? ` ${links}` : ""}`;
+}
 
+// ============================================================
+// FAST LOCAL / OFFLINE PORTFOLIO ASSISTANT (< 10ms, proper Markdown)
+// ============================================================
+const mockAI = async (
+  message: string,
+  onToken?: (accumulated: string) => void
+): Promise<string> => {
   const d = portfolioData;
-  const msg = message.toLowerCase();
+  const msg = message.toLowerCase().trim();
+
+  let answer = "";
 
   if (msg.match(/your name|who are you|\bname\b/)) {
-    return `My name is **${d.personal?.name}** — ${d.personal?.title}.`;
-  }
+    answer = `My name is **${d.personal?.name}** — ${d.personal?.title}.`;
+  } else if (msg.match(/where.*live|location|from/)) {
+    answer = `I am based in **${d.personal?.location}**.`;
+  } else {
+    const project = (d.projects || []).find((p) => {
+      const t = p.title.toLowerCase();
+      if (msg.includes(t)) return true;
+      const keywords = t.split(/[\s/&—-]+/).filter((w) => w.length >= 4);
+      return keywords.some((kw) => msg.includes(kw));
+    });
 
-  if (msg.match(/where.*live|location|from/)) {
-    return `I am based in **${d.personal?.location}**.`;
-  }
-
-  const project = (d.projects || []).find((p) =>
-    msg.includes(p.title.toLowerCase())
-  );
-
-  if (project) {
-    return `**${project.title}**\n\n${project.description}\n\nTech: ${project.tech?.join(", ")}${
-      project.live && project.live !== "#" ? `\n\n[Live Demo](${project.live})` : ""
-    }`;
-  }
-
-  if (msg.match(/project|portfolio|work|built|app/)) {
-    const list = (d.projects || [])
-      .slice(0, 3)
-      .map((p) => `• **${p.title}** — ${p.description}`)
-      .join("\n");
-    return `Here are some featured projects:\n\n${list}`;
-  }
-
-  if (msg.match(/skill|tech|stack|language|framework|python|react|typescript|node/)) {
-    const all = (d.skills?.categories || []).flatMap((c) => c.items);
-    const top = all.slice(0, 8).join(", ");
-    return `Key capabilities include: **${top}**, along with PyTorch, FastAPI, LangChain, and Docker.`;
-  }
-
-  if (msg.match(/experience|job|role|work history|career/)) {
-    const latest = d.experience?.[0];
-    if (latest) {
-      return `Most recent role: **${latest.title}** at **${latest.company}** (${latest.duration}).\n\n${latest.description}`;
+    if (project && !msg.match(/\b(all projects|your projects|show.*projects|list.*projects|featured)\b/)) {
+      const links = [
+        project.github && project.github !== "#" ? `[GitHub](${project.github})` : "",
+        project.live && project.live !== "#" ? `[Live Demo](${project.live})` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      answer = `**${project.title}**\n\n${project.description}\n\n**Tech Stack:** ${(project.tech || []).join(", ")}${
+        links ? `\n\nLinks: ${links}` : ""
+      }`;
+    } else if (msg.match(/project|portfolio|work|built|app/)) {
+      const list = (d.projects || []).map(formatProjectBullet).join("\n");
+      answer = `**Shivansh Vyas's Featured Projects (${(d.projects || []).length} shipped):**\n\n${list}`;
+    } else if (msg.match(/skill|tech|stack|language|framework|python|react|typescript|node|tool/)) {
+      const cats = (d.skills?.categories || [])
+        .map((c) => `- **${c.title}**: ${(c.items || []).join(", ")}`)
+        .join("\n");
+      const featured = (d.techStack?.featured || []).join(", ");
+      answer = `**Technical Capabilities & Stack:**\n\n${cats}${featured ? `\n\n**Primary Daily Stack:** ${featured}` : ""}`;
+    } else if (msg.match(/experience|job|role|work history|career/)) {
+      const items = (d.experience || [])
+        .map((e) => `- **${e.title}** at **${e.company}** (${e.duration}) — ${e.description}`)
+        .join("\n");
+      answer = items ? `**Engineering Experience:**\n\n${items}` : "Experience details are listed in the Experience section.";
+    } else if (msg.match(/degree|university|college|education|study|graduat|certif/)) {
+      const edus = (d.education || [])
+        .map((e) => `- **${e.degree}** — ${e.institution} (${e.year})`)
+        .join("\n");
+      const certs = (d.about?.certifications || []).map((c) => `- ${c}`).join("\n");
+      answer = `**Education:**\n${edus}${certs ? `\n\n**Certifications:**\n${certs}` : ""}`;
+    } else if (msg.match(/resume|cv/)) {
+      const cats = (d.resume?.categories || []).filter((c) => c.visible !== false && c.url);
+      const links =
+        cats.length > 0
+          ? cats.map((c) => `- **${c.name}**: [View Resume](${c.url})`).join("\n")
+          : d.resume?.url
+          ? `- [View Resume](${d.resume.url})`
+          : "";
+      answer = links ? `**Resume:**\n\n${links}` : "See the Resume link in the navigation bar.";
+    } else if (msg.match(/contact|email|reach|hire|touch|message|linkedin|github/)) {
+      answer = [
+        `**Contact ${d.personal?.name}:**`,
+        "",
+        d.personal?.email ? `- **Email:** [${d.personal.email}](mailto:${d.personal.email})` : "",
+        d.personal?.linkedin ? `- **LinkedIn:** [LinkedIn Profile](${d.personal.linkedin})` : "",
+        d.personal?.github ? `- **GitHub:** [GitHub Profile](${d.personal.github})` : "",
+      ]
+        .filter((line) => line !== undefined)
+        .join("\n");
+    } else if (msg.match(/^(hi|hello|hey|greetings|namaste|hola)/)) {
+      answer = "Hello! Ask me about Shivansh's **projects**, **skills & tech stack**, **experience**, **resumes**, or **contact details**.";
+    } else {
+      answer = `I'm the portfolio assistant for **${d.personal?.name}**. You can ask about:\n\n- **Projects** — e.g. "Show me your projects"\n- **Skills** — e.g. "What tech stack do you use?"\n- **Experience** — e.g. "Where have you worked?"\n- **Contact** — e.g. "How can I reach you?"`;
     }
   }
 
-  if (msg.match(/degree|university|college|education|study|graduat/)) {
-    const edu = d.education?.[0];
-    if (edu) {
-      return `Education: **${edu.degree}** at **${edu.institution}** (${edu.year}).`;
-    }
-  }
-
-  if (msg.match(/contact|email|reach|hire|touch|message/)) {
-    return `You can reach me at **${d.personal?.email}** or connect via [LinkedIn](${d.personal?.linkedin}) or [GitHub](${d.personal?.github}).`;
-  }
-
-  if (msg.match(/^(hi|hello|hey|greetings|namaste|hola)/)) {
-    return `Hello! Ask me about my projects, architecture, skills, experience, or how to get in touch.`;
-  }
-
-  return `I'm the portfolio assistant for **${d.personal?.name}**. You can ask about:\n\n• **Projects** — e.g. "Tell me about the Voice AI Agent"\n• **Skills** — e.g. "What tech stack do you use?"\n• **Experience** — e.g. "Where have you worked?"\n• **Contact** — e.g. "How can I email you?"`;
+  await streamBufferedText(answer, onToken);
+  return answer;
 };
 
 // ============================================================
@@ -87,7 +117,7 @@ export const getChatResponse = async (
 
   if (mode === "offline") {
     logger.info("ChatService", "Offline mode active. Using local assistant.");
-    const mockResponse = await mockAI(message);
+    const mockResponse = await mockAI(message, onToken);
     auditLogger.addLog({
       action: "CHATBOT_OFFLINE",
       status: "success",
@@ -132,7 +162,7 @@ export const getChatResponse = async (
     }
   }
 
-  const mockResponse = await mockAI(message);
+  const mockResponse = await mockAI(message, onToken);
   auditLogger.addLog({
     action: "CHATBOT_FALLBACK",
     status: "success",

@@ -6,76 +6,36 @@ export interface ChatTurn {
 }
 
 /**
- * Decoupled smooth token streamer: feeds incoming SSE text into a target buffer and flushes
- * word-by-word across animation ticks so React 18 never batches multi-delta TCP bursts
- * (or buffered upstream proxies) into a single abrupt render.
+ * Rapid word-burst reveal for single-packet responses (cached hits / fast-path answers)
+ * so instant server replies still glide cleanly without adding multi-second artificial delay.
  */
-function createSmoothStreamer(onToken?: (accumulated: string) => void) {
-  let target = "";
-  let emittedLen = 0;
-  let streamEnded = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let resolveDone: (() => void) | null = null;
-  const donePromise = new Promise<void>((res) => {
-    resolveDone = res;
-  });
+export async function streamBufferedText(
+  fullText: string,
+  onToken?: (accumulated: string) => void
+): Promise<void> {
+  if (!onToken || !fullText) return;
 
-  const step = () => {
-    timer = null;
-    if (!onToken) {
-      if (streamEnded) resolveDone?.();
-      return;
+  let cursor = 0;
+  const total = fullText.length;
+  const chunkChars = Math.max(18, Math.ceil(total / 12));
+
+  while (cursor < total) {
+    let next = Math.min(total, cursor + chunkChars);
+    while (next < total && !/\s/.test(fullText[next])) {
+      next++;
     }
-
-    if (emittedLen < target.length) {
-      const remaining = target.length - emittedLen;
-      // Adaptive step size: advance ~1-2 words (fast when buffer is large, natural when small)
-      let nextIdx = emittedLen + (remaining > 180 ? 18 : remaining > 60 ? 10 : 5);
-      while (nextIdx < target.length && !/\s/.test(target[nextIdx])) {
-        nextIdx++;
-      }
-      emittedLen = Math.min(target.length, nextIdx + 1);
-      onToken(target.slice(0, emittedLen));
+    cursor = Math.min(total, next + 1);
+    onToken(fullText.slice(0, cursor));
+    if (cursor < total) {
+      await new Promise((r) => setTimeout(r, 8));
     }
-
-    if (emittedLen < target.length) {
-      timer = setTimeout(step, 16);
-    } else if (streamEnded) {
-      resolveDone?.();
-    }
-  };
-
-  return {
-    push(chunk: string) {
-      target += chunk;
-      if (!onToken) return;
-      if (emittedLen === 0 && !timer) {
-        // Flush first word immediately without initial wait
-        step();
-      } else if (!timer) {
-        timer = setTimeout(step, 16);
-      }
-    },
-    async finish() {
-      streamEnded = true;
-      if (!onToken || emittedLen >= target.length) {
-        if (timer) clearTimeout(timer);
-        if (onToken && target) onToken(target);
-        resolveDone?.();
-        return;
-      }
-      if (!timer) timer = setTimeout(step, 16);
-      await donePromise;
-    },
-    getText() {
-      return target;
-    },
-  };
+  }
 }
 
 /**
  * Sends the query and recent conversation turns to `/api/chat` with SSE streaming enabled.
- * Calls `onToken(fullSoFar)` progressively as tokens stream in; returns `null` if server has no API key.
+ * Calls `onToken(fullSoFar)` immediately as tokens arrive; falls back cleanly to fast local
+ * word-burst only when a non-chunked or single-event response is returned.
  */
 export async function getRAGResponse(
   message: string,
@@ -100,7 +60,7 @@ export async function getRAGResponse(
       customBaseUrl: chatbotBaseUrl,
       stream: Boolean(onToken),
     }),
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(12000),
   });
 
   if (res.status === 503) {
@@ -120,8 +80,9 @@ export async function getRAGResponse(
   if (contentType.includes("text/event-stream") && res.body) {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
-    const streamer = createSmoothStreamer(onToken);
     let buffer = "";
+    let accumulated = "";
+    let deltaEvents = 0;
 
     while (true) {
       const { value, done } = await reader.read();
@@ -139,11 +100,17 @@ export async function getRAGResponse(
         try {
           const evt = JSON.parse(jsonStr);
           if (typeof evt.delta === "string" && evt.delta.length > 0) {
-            streamer.push(evt.delta);
+            accumulated += evt.delta;
+            deltaEvents++;
+            // Stream real incremental SSE chunks immediately with zero timer lag;
+            // buffered single-blob replies drip cleanly right after stream EOF.
+            if (!evt.buffered) {
+              onToken?.(accumulated);
+            }
           } else if (evt.done) {
             logger.info(
               "RAGService",
-              `RAG streamed in ${evt.latencyMs ?? "?"}ms (retrieval=${evt.retrievalMs ?? "?"}ms, llm=${evt.llmMs ?? "?"}ms, cacheHit=${Boolean(evt.cacheHit)}, sources=${(evt.sources || []).join(", ")})`
+              `RAG streamed in ${evt.latencyMs ?? "?"}ms (retrieval=${evt.retrievalMs ?? "?"}ms, llm=${evt.llmMs ?? "?"}ms, cacheHit=${Boolean(evt.cacheHit)}, fastPath=${Boolean(evt.fastPath)}, sources=${(evt.sources || []).join(", ")})`
             );
           }
         } catch {
@@ -152,12 +119,16 @@ export async function getRAGResponse(
       }
     }
 
-    await streamer.finish();
-    const fullText = streamer.getText();
-    if (!fullText.trim()) {
+    if (!accumulated.trim()) {
       throw new Error("Empty streamed response from /api/chat");
     }
-    return fullText;
+
+    // Single monolithic fast-path/cached SSE payload: release cleanly with ~90ms word-burst
+    if (onToken && deltaEvents === 1) {
+      await streamBufferedText(accumulated, onToken);
+    }
+
+    return accumulated;
   }
 
   const data = await res.json();
@@ -165,11 +136,7 @@ export async function getRAGResponse(
     throw new Error("Invalid response format from /api/chat");
   }
 
-  if (onToken) {
-    const streamer = createSmoothStreamer(onToken);
-    streamer.push(data.answer);
-    await streamer.finish();
-  }
+  await streamBufferedText(data.answer, onToken);
   logger.info(
     "RAGService",
     `RAG completed in ${data.latencyMs ?? "?"}ms (retrieval=${data.retrievalMs ?? "?"}ms, llm=${data.llmMs ?? "?"}ms, cacheHit=${Boolean(data.cacheHit)}, sources=${(data.sources || []).join(", ")})`

@@ -30,7 +30,15 @@ const STOP_WORDS = new Set([
 
 const CACHE_TTL_MS = 300_000; // 5 minutes (invalidated immediately on CMS saves/resumes updates)
 const RESPONSE_CACHE_TTL_MS = 300_000;
+
+interface StructuredKnowledge {
+  portfolio: Record<string, any>;
+  projects: any[];
+  blogs: any[];
+}
+
 let cachedChunks: KnowledgeChunk[] | null = null;
+let cachedStructured: StructuredKnowledge | null = null;
 let cacheTimestamp = 0;
 let refreshInFlight: Promise<KnowledgeChunk[]> | null = null;
 
@@ -43,6 +51,7 @@ const responseCache = new Map<string, CachedAnswer>();
 
 export function invalidateRagCache() {
   cachedChunks = null;
+  cachedStructured = null;
   cacheTimestamp = 0;
   responseCache.clear();
 }
@@ -295,6 +304,230 @@ function compileKnowledgeChunks(
   return chunks;
 }
 
+function parseStructuredSources(
+  portfolioRaw: string | null,
+  projectsRaw: string | null,
+  blogRaw: string | null
+): StructuredKnowledge {
+  let portfolio: Record<string, any> = {};
+  let projects: any[] = [];
+  let blogs: any[] = [];
+  try {
+    if (portfolioRaw) portfolio = yaml.parse(portfolioRaw) || {};
+  } catch { /* ignore */ }
+  try {
+    if (projectsRaw) {
+      const parsed = yaml.parse(projectsRaw) || {};
+      projects = Array.isArray(parsed.projects) ? parsed.projects : [];
+    }
+  } catch { /* ignore */ }
+  try {
+    if (blogRaw) {
+      const parsed = yaml.parse(blogRaw) || {};
+      blogs = Array.isArray(parsed.blog) ? parsed.blog.filter((p: any) => !p?.draft) : [];
+    }
+  } catch { /* ignore */ }
+  return { portfolio, projects, blogs };
+}
+
+function formatProjectMarkdownLine(proj: any): string {
+  const title = proj?.title || "Untitled Project";
+  const desc = String(proj?.description || "").trim();
+  const shortDesc = desc.length > 165 ? `${desc.slice(0, 162).trimEnd()}...` : desc;
+  const links = [
+    proj?.github && proj.github !== "#" ? `[GitHub](${proj.github})` : "",
+    proj?.live && proj.live !== "#" ? `[Live Demo](${proj.live})` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return `- **${title}** — ${shortDesc}${links ? ` ${links}` : ""}`;
+}
+
+export function tryBuildFastPortfolioAnswer(
+  query: string,
+  historyCount: number,
+  structured: StructuredKnowledge | null
+): { answer: string; sources: string[] } | null {
+  if (!structured || historyCount > 2) return null;
+  const q = query.toLowerCase().trim();
+  if (!q) return null;
+
+  // Defer analytical, comparison, resume-deep-dive, or multi-hop questions to LLM RAG
+  if (
+    /\b(compare|difference|versus|vs|why|explain|how did|how does|architecture detail|resume|cv content|pdf|mention|elaborate)\b/i.test(
+      q
+    ) &&
+    !/^(compare|show|what|where|share|give).*\b(resume|cv)\b/i.test(q)
+  ) {
+    return null;
+  }
+
+  const { portfolio, projects, blogs } = structured;
+  const personal = portfolio.personal || {};
+  const about = portfolio.about || {};
+  const skills = portfolio.skills?.categories || [];
+  const featuredStack = Array.isArray(portfolio.techStack?.featured)
+    ? portfolio.techStack.featured
+    : [];
+  const allTools = Array.isArray(portfolio.techStack?.all) ? portfolio.techStack.all : [];
+  const experience = Array.isArray(portfolio.experience) ? portfolio.experience : [];
+  const education = Array.isArray(portfolio.education) ? portfolio.education : [];
+  const certifications = Array.isArray(about.certifications) ? about.certifications : [];
+
+  // 1. Direct named project query (fast detail + metrics + links)
+  if (projects.length > 0 && !/\b(all projects|your projects|featured projects|list.*projects|what projects|show.*projects)\b/i.test(q)) {
+    const matchedProj = projects.find((proj: any) => {
+      const t = String(proj?.title || "").toLowerCase();
+      if (!t) return false;
+      if (q.includes(t)) return true;
+      const keywords = t.split(/[\s/&—-]+/).filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
+      return keywords.some((kw) => q.includes(kw));
+    });
+
+    if (matchedProj && !/\b(compare|difference|versus|vs)\b/i.test(q)) {
+      const metrics =
+        matchedProj.metrics && typeof matchedProj.metrics === "object"
+          ? Object.entries(matchedProj.metrics)
+              .slice(0, 4)
+              .map(([k, v]) => `- **${k}**: ${v}`)
+              .join("\n")
+          : "";
+      const tech = Array.isArray(matchedProj.tech) ? matchedProj.tech.slice(0, 8).join(", ") : "";
+      const links = [
+        matchedProj.github && matchedProj.github !== "#" ? `[GitHub](${matchedProj.github})` : "",
+        matchedProj.live && matchedProj.live !== "#" ? `[Live Demo](${matchedProj.live})` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+      const parts = [
+        `**${matchedProj.title}** (${matchedProj.domain || "AI Engineering"})`,
+        String(matchedProj.description || ""),
+        metrics ? `Key Metrics:\n${metrics}` : "",
+        tech ? `**Tech Stack:** ${tech}` : "",
+        links ? `Links: ${links}` : "",
+      ].filter(Boolean);
+
+      return {
+        answer: parts.join("\n\n"),
+        sources: [`projects.yaml:#${matchedProj.id ?? matchedProj.title}`],
+      };
+    }
+  }
+
+  // 2. Projects catalog
+  if (
+    projects.length > 0 &&
+    /^(show|list|what|tell|share|give|see|which).*\b(project|portfolio work|built|apps)\b|\b(all projects|featured projects|your projects)\b/i.test(
+      q
+    )
+  ) {
+    const bullets = projects.map(formatProjectMarkdownLine).join("\n");
+    return {
+      answer: `**Shivansh Vyas's Featured Projects (${projects.length} shipped):**\n\n${bullets}`,
+      sources: ["projects.yaml:catalog"],
+    };
+  }
+
+  // 3. Skills & Tech Stack
+  if (
+    /\b(skill|tech stack|stack|technologies|tools|frameworks|languages)\b/i.test(q) &&
+    !/\b(project|experience)\b/i.test(q)
+  ) {
+    const domainLines = skills.map(
+      (c: any) => `- **${c.title}**: ${(c.items || []).join(", ")}`
+    );
+    const parts = [
+      "**Technical Capabilities & Stack:**",
+      domainLines.join("\n"),
+      featuredStack.length ? `**Primary Daily Stack:** ${featuredStack.join(", ")}` : "",
+      allTools.length ? `**Tools & Tooling:** ${allTools.map((t: string) => t.trim()).join(", ")}` : "",
+    ].filter(Boolean);
+    return { answer: parts.join("\n\n"), sources: ["portfolio.yaml:skills"] };
+  }
+
+  // 4. Experience & Services
+  if (/\b(experience|work history|job|role|internship|career)\b/i.test(q) && experience.length > 0) {
+    const lines = experience.map(
+      (e: any) =>
+        `- **${e.title}** at **${e.company}** (${e.duration})${e.description ? ` — ${e.description}` : ""}`
+    );
+    return {
+      answer: `**Engineering Experience:**\n\n${lines.join("\n")}`,
+      sources: ["portfolio.yaml:experience"],
+    };
+  }
+
+  // 5. Education & Certifications
+  if (/\b(education|degree|college|university|school|certification|certificate|cgpa|study)\b/i.test(q)) {
+    const eduLines = education.map(
+      (e: any) =>
+        `- **${e.degree}** — ${e.institution} (${e.year})${e.description ? `: ${e.description}` : ""}`
+    );
+    const certLines = certifications.map((c: string) => `- ${c}`);
+    const parts = [
+      eduLines.length ? `**Education:**\n${eduLines.join("\n")}` : "",
+      certLines.length ? `**Certifications & Programs:**\n${certLines.join("\n")}` : "",
+    ].filter(Boolean);
+    if (parts.length > 0) {
+      return { answer: parts.join("\n\n"), sources: ["portfolio.yaml:education"] };
+    }
+  }
+
+  // 6. Resume / CV Links
+  if (/^(share|give|show|where|what|get|download|link).*\b(resume|cv)\b|\b(resume|cv)\s*(link|url)?\??$/i.test(q)) {
+    const cats = Array.isArray(portfolio.resume?.categories)
+      ? portfolio.resume.categories.filter((c: any) => c?.visible !== false && c?.url)
+      : [];
+    const lines =
+      cats.length > 0
+        ? cats.map((c: any) => `- **${c.name}**: [View Resume](${c.url})`)
+        : portfolio.resume?.url
+        ? [`- [View Resume](${portfolio.resume.url})`]
+        : [];
+    if (lines.length > 0) {
+      return {
+        answer: `**Shivansh Vyas's Resume:**\n\n${lines.join("\n")}`,
+        sources: ["portfolio.yaml:personal"],
+      };
+    }
+  }
+
+  // 7. Contact / Email / Socials
+  if (/\b(contact|email|mail|linkedin|github|reach|hire|connect|phone)\b/i.test(q)) {
+    const lines = [
+      personal.email ? `- **Email:** [${personal.email}](mailto:${personal.email})` : "",
+      personal.linkedin ? `- **LinkedIn:** [linkedin.com/in/shivanshvyas](${personal.linkedin})` : "",
+      personal.github ? `- **GitHub:** [github.com/Shivanshvyas1729](${personal.github})` : "",
+      personal.location ? `- **Location:** ${personal.location}` : "",
+    ].filter(Boolean);
+    if (lines.length > 0) {
+      return {
+        answer: `**Contact & Profiles for ${personal.name || "Shivansh Vyas"}:**\n\n${lines.join("\n")}`,
+        sources: ["portfolio.yaml:personal"],
+      };
+    }
+  }
+
+  // 8. Blog Posts
+  if (blogs.length > 0 && /\b(blog|article|notes|writing|posts)\b/i.test(q)) {
+    const lines = blogs
+      .slice(0, 6)
+      .map(
+        (b: any) =>
+          `- **${b.title}**${b.excerpt ? ` — ${b.excerpt}` : ""}${
+            b.link && b.link !== "no" ? ` [Read](${b.link})` : ""
+          }`
+      );
+    return {
+      answer: `**Technical Articles & Study Notes:**\n\n${lines.join("\n")}`,
+      sources: ["blog.yaml"],
+    };
+  }
+
+  return null;
+}
+
 async function refreshKnowledgeCache(): Promise<KnowledgeChunk[]> {
   if (refreshInFlight) return refreshInFlight;
 
@@ -307,6 +540,7 @@ async function refreshKnowledgeCache(): Promise<KnowledgeChunk[]> {
     ]);
 
     const compiled = compileKnowledgeChunks(portfolioRaw, projectsRaw, blogRaw, resumesRaw);
+    cachedStructured = parseStructuredSources(portfolioRaw, projectsRaw, blogRaw);
     cachedChunks = compiled;
     cacheTimestamp = Date.now();
     return compiled;
@@ -317,13 +551,19 @@ async function refreshKnowledgeCache(): Promise<KnowledgeChunk[]> {
   return refreshInFlight;
 }
 
-function loadLocalKnowledgeSync(): KnowledgeChunk[] | null {
+function loadLocalKnowledgeSync(): {
+  chunks: KnowledgeChunk[];
+  structured: StructuredKnowledge;
+} | null {
   const portfolioRaw = readLocalFileSafe("src/data/portfolio.yaml");
   const projectsRaw = readLocalFileSafe("src/data/projects.yaml");
   const blogRaw = readLocalFileSafe("src/data/blog.yaml");
   const resumesRaw = readLocalFileSafe("src/data/knowledge/resumes_index.json");
   if (!portfolioRaw && !projectsRaw && !blogRaw && !resumesRaw) return null;
-  return compileKnowledgeChunks(portfolioRaw, projectsRaw, blogRaw, resumesRaw);
+  return {
+    chunks: compileKnowledgeChunks(portfolioRaw, projectsRaw, blogRaw, resumesRaw),
+    structured: parseStructuredSources(portfolioRaw, projectsRaw, blogRaw),
+  };
 }
 
 async function getKnowledgeChunks(): Promise<KnowledgeChunk[]> {
@@ -336,10 +576,11 @@ async function getKnowledgeChunks(): Promise<KnowledgeChunk[]> {
     return cachedChunks;
   }
 
-  // Fast cold-start path (< 2ms): read local bundled files immediately, then sync GitHub in background
+  // Fast cold-start path (< 5ms): read local bundled files immediately, then sync GitHub in background
   const localSeed = loadLocalKnowledgeSync();
-  if (localSeed && localSeed.length > 0) {
-    cachedChunks = localSeed;
+  if (localSeed && localSeed.chunks.length > 0) {
+    cachedChunks = localSeed.chunks;
+    cachedStructured = localSeed.structured;
     cacheTimestamp = getIsLocalMode() ? now : 0;
     if (!getIsLocalMode()) {
       refreshKnowledgeCache().catch(() => {});
@@ -540,7 +781,7 @@ async function analyzeAndRewriteQuery(
           },
         ],
       }),
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(2200),
     });
     if (!res.ok) return { scope: "IN_SCOPE", searchTerms: message };
     const data = await res.json();
@@ -573,7 +814,7 @@ function sendSingleSseResponse(
   meta: Record<string, any>
 ) {
   initSseHeaders(req, res);
-  res.write(`data: ${JSON.stringify({ delta: answer })}\n\n`);
+  res.write(`data: ${JSON.stringify({ delta: answer, buffered: true })}\n\n`);
   res.write(`data: ${JSON.stringify({ done: true, ...meta })}\n\n`);
   return res.end();
 }
@@ -682,7 +923,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const retrievalStart = Date.now();
     const chunks = await getKnowledgeChunks();
-    let retrieval = retrieveWithConfidence(trimmedMsg, chunks, 4);
+
+    // Instant deterministic structured fast-path (< 5ms) for standard portfolio lookups
+    const fastHit = tryBuildFastPortfolioAnswer(
+      trimmedMsg,
+      safeHistory.length,
+      cachedStructured
+    );
+    if (fastHit) {
+      const retrievalMs = Date.now() - retrievalStart;
+      if (cacheKey) {
+        responseCache.set(cacheKey, {
+          answer: fastHit.answer,
+          sources: fastHit.sources,
+          ts: Date.now(),
+        });
+      }
+      const meta = {
+        sources: fastHit.sources,
+        retrievalMs,
+        llmMs: 0,
+        cacheHit: false,
+        fastPath: true,
+        latencyMs: Date.now() - startMs,
+      };
+      if (wantsStream) {
+        return sendSingleSseResponse(req, res, fastHit.answer, meta);
+      }
+      return res.status(200).json({ answer: fastHit.answer, ...meta });
+    }
+
+    let retrieval = retrieveWithConfidence(trimmedMsg, chunks, 3);
 
     // Stage 2 Adaptive Recall: only when even synonym-expanded BM25 fails to find any solid match (< 0.8)
     if (retrieval.topScore < 0.8) {
@@ -725,8 +996,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const topChunks = retrieval.chunks;
     const contextText = topChunks
-      .map((c) => `### ${c.title} (${c.source})\n${c.text}`)
-      .join("\n\n---\n\n");
+      .map((c) => `### ${c.title} (${c.source})\n${c.text.slice(0, 950)}`)
+      .join("\n\n---\n\n")
+      .slice(0, 2800);
 
     const lowerModel = activeModel.toLowerCase();
     const isReasoningModel =
@@ -785,7 +1057,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ...(wantsStream ? { Accept: "text/event-stream" } : {}),
       },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(9500),
     });
 
     if (!llmRes.ok) {
