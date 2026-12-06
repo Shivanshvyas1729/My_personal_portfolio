@@ -275,33 +275,37 @@ GITHUB_TOKEN=your_github_token
 
 ## 📧 EmailJS Complete Setup Guide
 
-The portfolio uses EmailJS to securely handle contact form submissions without needing a backend server. 
+The portfolio sends contact form submissions through the serverless [`/api/contact`](./api/contact.ts) route to EmailJS so your Service ID, Template ID, and key stay server-side.
 
 ### 1. Account & Service Setup
 
-1. Go to [EmailJS.com](https://www.emailjs.com/) and create a free account.
+1. Go to [EmailJS.com](https://www.emailjs.com/) and create an account.
 2. Navigate to **Email Services** and click **Add New Service**.
-3. Select your email provider (e.g., Gmail), connect your account, and authorize EmailJS to send emails on your behalf.
+3. Connect your email provider (e.g., Gmail) and authorize EmailJS to send emails on your behalf.
 4. Copy the **Service ID** (this is your `EMAILJS_SERVICE_ID`).
 
 ### 2. Environment Variables Setup
 
-You'll need three keys from EmailJS. Add them to your `.env.example` and `.env` files:
+Add these three server-side keys to `.env` (and Vercel Environment Variables):
 
 ```env
 EMAILJS_SERVICE_ID=your_service_id
 EMAILJS_TEMPLATE_ID=your_template_id
 EMAIL_API_KEY=your_public_key
 ```
-*(Your `EMAIL_API_KEY` is your "Public Key" found under **Account** → **API Keys**).*
+Or set them cleanly from the terminal:
+```bash
+npm run setup -- set emailjs-service your_service_id
+npm run setup -- set emailjs-template your_template_id
+npm run setup -- set emailjs-key your_public_key
+```
+*(Your `EMAIL_API_KEY` is your EmailJS **Public Key** under **Account → API Keys**.)*
 
 ### 3. EmailJS Templates
 
-You will need to create an email template. Go to **Email Templates** -> **Create New Template**.
+Go to **Email Templates → Create New Template**. Keep the exact variable names sent by `/api/contact`: **`{{name}}`**, **`{{email}}`**, **`{{time}}`**, and **`{{message}}`**.
 
-Below are the **Incoming Contact Email** templates you should paste into the EmailJS template editor. Make sure you use the variables exactly as written.
-
-#### Incoming Contact Email (For You)
+#### Incoming Contact Email (`Contact Us` — Sent to You)
 
 **Plain Text Version:**
 ```text
@@ -312,129 +316,89 @@ You received a new message from {{name}}.
 📧 Email: {{email}}
 🕒 Time: {{time}}
 
----
+----------------------------
 
 👤 Name: {{name}}
 💬 Message:
 {{message}}
 
----
+----------------------------
 
 Best regards,
 Shivansh Vyas
 ```
 
-**HTML Version:**
-Check the "Enable HTML" toggle in EmailJS and use this:
+**HTML Version (Source Code in EmailJS Editor):**
 ```html
 <div style="font-family: Arial, sans-serif; background: #f6f7fb; padding: 20px;">
   <div style="max-width: 600px; margin: auto; background: #ffffff; padding: 25px; border-radius: 10px;">
     <p>Hello,</p>
     <p>You received a new message from {{name}}.</p>
-
-    <p>
-      📧 Email: {{email}} <br>
-      🕒 Time: {{time}}
-    </p>
-
+    <p>📧 Email: {{email}} &nbsp;<br>🕒 Time: {{time}}</p>
     <p>----------------------------</p>
-
-    <p>
-      👤 Name: {{name}} <br>
-      💬 Message:<br>
-      {{message}}
-    </p>
-
+    <p>👤 Name: {{name}} &nbsp;<br>💬 Message:<br>{{message}}</p>
     <p>----------------------------</p>
-
-    <p>
-      Best regards,<br>
-      Shivansh Vyas
-    </p>
+    <p>Best regards, &nbsp;<br>Shivansh Vyas</p>
   </div>
 </div>
 ```
 
-#### Auto Reply Template (For the User)
+#### Auto-Reply Template (Sent to the Visitor)
 
-Go back to your Template settings in EmailJS. Click the **Auto-Reply** tab.
+In your EmailJS template editor, open the **Auto-Reply** tab and enable it.
 
 **Plain Text Version:**
 ```text
 Thanks for reaching out 👋
-
 Hi {{name}},
 
 Thank you for contacting us. We've received your message and I will get back to you shortly.
 
 Your message:
 {{message}}
-
 We usually respond within 24–72 hours.
 
 Best regards,
-Shivansh Vyas
+Shivansh vyas
 ```
 
-**HTML Version:**
+**HTML Version (Source Code in EmailJS Editor):**
 ```html
 <div style="font-family: Arial, sans-serif; background: #f6f7fb; padding: 20px;">
   <div style="max-width: 600px; margin: auto; background: #ffffff; padding: 25px; border-radius: 10px;">
-
-    <h2 style="color: #4f46e5;">
-      Thanks for reaching out 👋
-    </h2>
-
-    <p>
-      Hi <strong>{{name}}</strong>,
-    </p>
-
-    <p>
-      Thank you for contacting us. We've received your message and I will get back to you shortly.
-    </p>
-
-    <div style="margin-top: 15px;">
+    <h2 style="color: #4f46e5; margin-bottom: 10px;"><em>Thanks for reaching out </em>👋</h2>
+    <p style="font-size: 14px; color: #333;"><em>Hi <strong>{{name}}</strong>,</em></p>
+    <p style="font-size: 14px; color: #555;">Thank you for contacting us. We've received your message and I will get back to you shortly.</p>
+    <div style="margin-top: 15px; font-size: 14px;">
       <strong>Your message:</strong>
-
-      <div style="background: #f1f5f9; padding: 10px; border-radius: 6px; margin-top: 5px;">
-        {{message}}
-      </div>
+      <div style="background: #f1f5f9; padding: 10px; border-radius: 6px; margin-top: 5px;">{{message}}</div>
     </div>
-
-    <p style="margin-top: 20px;">
-      We usually respond within <strong>24–72 hours</strong>.
-    </p>
-
-    <hr>
-
-    <p>
-      Best regards,<br>
-      <strong>Shivansh Vyas</strong>
-    </p>
-
+    <p style="margin-top: 20px; font-size: 14px; color: #555;">We usually respond within <strong>24&ndash;72 hours</strong>.</p>
+    <hr style="margin: 20px 0; border: none; border-top: 1px solid #eee;">
+    <p style="font-size: 13px; color: #888;">Best regards,<br><strong>Shivansh vyas</strong></p>
   </div>
 </div>
 ```
 
-### 4. Connecting Auto-Reply Emails
+### 4. Connecting Reply-To & Auto-Reply Routing
 
-To ensure both you and the sender receive emails correctly:
-1. In your **Incoming Contact Email** template settings, look for the **"Reply To"** field and set it to: `{{email}}`. This allows you to hit "Reply" in your email client and reply directly to the sender.
-2. In the **Auto-Reply** tab, ensure the **"To Email"** field is set to: `{{email}}`.
-3. Save the template and grab the **Template ID**. This becomes your `EMAILJS_TEMPLATE_ID`.
+1. In your **Contact Us** template settings:
+   - Set **To Email** to your own inbox email.
+   - Set **Reply To** to `{{email}}` so replying goes straight to the visitor.
+2. In your **Auto-Reply** template (linked to the contact template):
+   - Set **To Email** to `{{email}}`.
+   - Select your connected EmailJS service.
+3. Save the template and copy the **Template ID** into `EMAILJS_TEMPLATE_ID`.
 
-### 5. Frontend Integration Example
-
-With the variables set, EmailJS handles the submission securely from the frontend:
-
-### 5. Serverless Contact Delivery (`/api/contact`)
-Contact submissions are sent from the frontend to your server route `/api/contact`, which posts directly to EmailJS using your server-only `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, and `EMAIL_API_KEY` environment variables—no EmailJS secrets are hardcoded or bundled into browser JS.
+### 5. Serverless Delivery (`/api/contact`) & Fork Note
+- Contact submissions post from the frontend to `/api/contact`, which calls the EmailJS REST API using `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, and `EMAIL_API_KEY` from `.env` / Vercel — keeping keys out of browser JS bundles.
+- *(For forks: make sure to replace the fallback defaults in [`api/contact.ts`](./api/contact.ts) or override all three `EMAILJS_*` / `EMAIL_API_KEY` env vars with your own EmailJS credentials.)*
 
 ### 6. Security Best Practices
 
-- **Never hardcode your API keys** in your frontend components. Always use environment variables (`.env`).
-- In your EmailJS dashboard, go to **Account** -> **Security** and consider whitelisting your production domain (e.g., `https://yourportfolio.com`) under "Allowed Origins" to prevent unauthorized API requests from other domains.
-- Do not expose your private key; only the Public Key (`EMAIL_API_KEY`) should be accessible by the frontend.
+- **Never hardcode API keys** in frontend components — use `.env` and Vercel Environment Variables.
+- Under EmailJS **Account → Security**, enable API requests and whitelist your production domain if desired.
+- Replace `"Shivansh Vyas"` in the templates with your own name if you forked the portfolio.
 
 ---
 
