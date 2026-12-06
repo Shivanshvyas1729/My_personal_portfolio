@@ -143,7 +143,10 @@ export function KnowledgeModal({ isOpen, onClose }: KnowledgeModalProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="no-text-effect w-screen h-screen max-w-none max-h-none p-0 overflow-hidden flex flex-col gap-0 border-none bg-background">
+      <DialogContent
+        data-lenis-prevent="true"
+        className="no-text-effect w-screen h-screen max-w-none max-h-none p-0 overflow-hidden flex flex-col gap-0 border-none bg-background"
+      >
         <DialogHeader className="p-5 border-b border-border/40 shrink-0 bg-muted/5">
           <div className="flex items-center gap-2">
             <Brain className="w-5 h-5 text-primary" />
@@ -157,7 +160,10 @@ export function KnowledgeModal({ isOpen, onClose }: KnowledgeModalProps) {
         {/* Outer Workspace Grid */}
         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
           {/* Left Panel: Categories Sidebar */}
-          <div className="w-full md:w-[220px] border-b md:border-b-0 md:border-r border-border/30 shrink-0 overflow-y-auto p-3 flex flex-row md:flex-col gap-1.5 scrollbar-none bg-muted/5">
+          <div
+            data-lenis-prevent="true"
+            className="w-full md:w-[220px] min-h-0 border-b md:border-b-0 md:border-r border-border/30 shrink-0 overflow-y-auto overscroll-contain p-3 flex flex-row md:flex-col gap-1.5 scrollbar-thin bg-muted/5"
+          >
             <button
               onClick={() => {
                 setSelectedCategory(null);
@@ -208,7 +214,7 @@ export function KnowledgeModal({ isOpen, onClose }: KnowledgeModalProps) {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            <div data-lenis-prevent="true" className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-2 scrollbar-thin">
               {filteredDefinitions.map((def) => (
                 <button
                   key={def.id}
@@ -309,7 +315,7 @@ export function KnowledgeModal({ isOpen, onClose }: KnowledgeModalProps) {
                 </div>
  
                 {/* Detail Body */}
-                <div className="flex-1 overflow-y-auto p-5 space-y-5 select-text">
+                <div data-lenis-prevent="true" className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-5 select-text scrollbar-thin">
                   {/* Definition */}
                   <div className="space-y-1.5">
                     <h4 className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">

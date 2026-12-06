@@ -744,7 +744,7 @@ const TechSphere = ({ compact = false }: { compact?: boolean }) => {
         </div>
 
         {selectedTool ? (
-          <div className="space-y-3 pt-1 border-t border-border/60 overflow-y-auto max-h-[260px]">
+          <div data-lenis-prevent="true" className="space-y-3 pt-1 border-t border-border/60 overflow-y-auto overscroll-contain max-h-[260px]">
             <div>
               <h4 className="font-heading font-semibold text-sm text-foreground">
                 {selectedTool}

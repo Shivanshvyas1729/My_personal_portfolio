@@ -468,8 +468,9 @@ export const KnowledgeTooltip: React.FC<KnowledgeTooltipProps> = ({ term, overri
         </div>
  
         {/* Scrollable Content */}
-        <div 
-          className="p-5 overflow-y-auto scrollbar-thin flex-1 overscroll-contain select-text" 
+        <div
+          data-lenis-prevent="true"
+          className="p-5 overflow-y-auto scrollbar-thin flex-1 min-h-0 overscroll-contain select-text"
           style={isMobile ? { maxHeight: 'calc(90vh - 80px)' } : { height: `calc(${size.height}px - 64px)` }}
         >
           {content}
