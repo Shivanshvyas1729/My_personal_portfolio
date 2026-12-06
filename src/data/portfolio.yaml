@@ -86,7 +86,7 @@ settings:
   # Design Studio & Visual Presets
   themePreset: "super-editorial"
   themeAutoSwapEnabled: true
-  themeAutoSwapDays: 3
+  themeAutoSwapDays: 1
   themeAutoSwapAnchor: "2026-12-06T09:46:07.396Z"
   heroLayout: "blob-reveal"
   heroBackgroundEffect: "liquid-ether"
