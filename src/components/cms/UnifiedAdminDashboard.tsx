@@ -15,7 +15,7 @@ import { ResumesRagAdmin } from './ResumesRagAdmin';
 import { PortfolioData, Project, DESIGN_STUDIO_DEFAULTS, THEME_PRESET_DEFAULTS, resolveEffectiveThemeSettings, type ThemePreset } from '@/data/portfolioData';
 import { DesignStudioPanel } from './DesignStudioPanel';
 import { ErrorBoundary } from './ErrorBoundary';
-import { ChevronDown, RefreshCw, AlertTriangle, ListRestart, ScrollText, Layout, User, Award, GraduationCap, RotateCcw, Save, Undo2, Github, BookOpen, SlidersHorizontal, Bot, Sparkles, Type } from 'lucide-react';
+import { ChevronDown, RefreshCw, AlertTriangle, ListRestart, ScrollText, Layout, User, Award, GraduationCap, RotateCcw, Save, Undo2, Github, BookOpen, SlidersHorizontal, Bot, Sparkles, Type, Search, Eye, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import IntroTransition from '@/components/portfolio/IntroTransition';
@@ -973,6 +973,9 @@ export const UnifiedAdminDashboard = () => {
   });
 
   const [isMobile, setIsMobile] = useState(false);
+  const [showQuickJump, setShowQuickJump] = useState(false);
+  const [quickJumpQuery, setQuickJumpQuery] = useState('');
+  const [showMobilePreviewSheet, setShowMobilePreviewSheet] = useState(false);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -982,6 +985,58 @@ export const UnifiedAdminDashboard = () => {
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isMinimized) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowQuickJump((prev) => !prev);
+      } else if (e.key === 'Escape' && showQuickJump) {
+        setShowQuickJump(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMinimized, showQuickJump]);
+
+  const quickJumpTargets = useMemo(() => {
+    const baseItems: Array<{
+      id: string;
+      label: string;
+      group: string;
+      keywords: string;
+      action: () => void;
+    }> = [
+      { id: 'tab-portfolio', label: 'Portfolio Editor', group: 'Modules', keywords: 'portfolio hero bio', action: () => setActiveTab('portfolio') },
+      { id: 'tab-projects', label: 'Projects Manager', group: 'Modules', keywords: 'projects cards showcase', action: () => setActiveTab('projects') },
+      { id: 'tab-blog', label: 'Blog Posts', group: 'Modules', keywords: 'blog articles notes markdown', action: () => setActiveTab('blog') },
+      { id: 'tab-knowledge', label: 'Knowledge Matrix (RAG)', group: 'Modules', keywords: 'rag knowledge chatbot embeddings', action: () => setActiveTab('knowledge') },
+      { id: 'tab-resumes', label: 'Resumes Index', group: 'Modules', keywords: 'resume cv pdf rag', action: () => setActiveTab('resumes') },
+      { id: 'tab-settings', label: 'Settings & Design Studio', group: 'Modules', keywords: 'settings theme fonts colors', action: () => setActiveTab('settings') },
+      { id: 'tab-history', label: 'Git History', group: 'Modules', keywords: 'history commits revert', action: () => setActiveTab('history') },
+      { id: 'tab-logs', label: 'Audit Logs', group: 'Modules', keywords: 'logs errors validation', action: () => setActiveTab('logs') },
+      { id: 'sec-hero', label: 'Hero & Headlines', group: 'Portfolio Section', keywords: 'headline cta stats portrait', action: () => { setActiveTab('portfolio'); setLocalActiveSection('hero'); } },
+      { id: 'sec-personal', label: 'Personal Info & Socials', group: 'Portfolio Section', keywords: 'email phone github linkedin avatar', action: () => { setActiveTab('portfolio'); setLocalActiveSection('personal'); } },
+      { id: 'sec-about', label: 'About & Certifications', group: 'Portfolio Section', keywords: 'about bio certifications manifesto', action: () => { setActiveTab('portfolio'); setLocalActiveSection('about'); } },
+      { id: 'sec-skills', label: 'Skills & Tech Stack', group: 'Portfolio Section', keywords: 'skills stack frameworks tools', action: () => { setActiveTab('portfolio'); setLocalActiveSection('skills'); } },
+      { id: 'sec-services', label: 'Services / Engineering Focus', group: 'Portfolio Section', keywords: 'services focus capabilities', action: () => { setActiveTab('portfolio'); setLocalActiveSection('services'); } },
+      { id: 'sec-experience', label: 'Work Experience', group: 'Portfolio Section', keywords: 'experience jobs timeline', action: () => { setActiveTab('portfolio'); setLocalActiveSection('experience'); } },
+      { id: 'sec-education', label: 'Education', group: 'Portfolio Section', keywords: 'education degree college', action: () => { setActiveTab('portfolio'); setLocalActiveSection('education'); } },
+      { id: 'set-sync', label: 'Sync Settings (Local / GitHub)', group: 'Settings Panel', keywords: 'sync force local mode github', action: () => { setActiveTab('settings'); setOpenGroups((p) => ({ ...p, settings_sync: true })); } },
+      { id: 'set-behavior', label: 'Behavior & Smooth Scrolling', group: 'Settings Panel', keywords: 'lenis smooth scroll performance', action: () => { setActiveTab('settings'); setOpenGroups((p) => ({ ...p, settings_effects: true })); } },
+      { id: 'set-chatbot', label: 'Chatbot & RAG Token Settings', group: 'Settings Panel', keywords: 'chatbot model max tokens url mode', action: () => { setActiveTab('settings'); setOpenGroups((p) => ({ ...p, settings_chatbot: true })); } },
+      { id: 'set-aesthetics', label: 'Appearance & Typography', group: 'Settings Panel', keywords: 'accent color font family typography reset', action: () => { setActiveTab('settings'); setOpenGroups((p) => ({ ...p, settings_aesthetics: true })); } },
+    ];
+    const q = quickJumpQuery.trim().toLowerCase();
+    if (!q) return baseItems;
+    return baseItems.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q) ||
+        item.keywords.includes(q),
+    );
+  }, [quickJumpQuery]);
 
   const toggleGroup = useCallback((groupId: string) => {
     setOpenGroups(prev => ({
@@ -1302,10 +1357,76 @@ export const UnifiedAdminDashboard = () => {
         </div>
       )}
 
+      {showQuickJump && !isMinimized && (
+        <div
+          className="absolute inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-start justify-center pt-14 px-4"
+          onClick={() => setShowQuickJump(false)}
+          data-no-drag
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-border bg-card shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border">
+              <Search size={14} className="text-muted-foreground shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                value={quickJumpQuery}
+                onChange={(e) => setQuickJumpQuery(e.target.value)}
+                placeholder="Jump to module, section, or setting..."
+                className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowQuickJump(false)}
+                aria-label="Close Quick Jump"
+                className="p-1 text-muted-foreground hover:text-foreground rounded"
+              >
+                <X size={13} />
+              </button>
+            </div>
+            <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
+              {quickJumpTargets.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-6">No matching CRM destinations.</p>
+              ) : (
+                quickJumpTargets.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      item.action();
+                      setShowQuickJump(false);
+                      setQuickJumpQuery('');
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-secondary/70 transition-colors"
+                  >
+                    <span className="text-xs font-medium text-foreground">{item.label}</span>
+                    <span className="text-[10px] font-mono text-muted-foreground shrink-0">{item.group}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {!isMinimized && (
         <div className={`flex flex-1 overflow-hidden relative ${isMobile ? 'flex-col' : 'flex-row'} w-full h-full`}>
           {/* SIDEBAR / MOBILE TAB BAR */}
           <div className={`${isMobile ? 'w-full h-auto flex-row overflow-x-auto whitespace-nowrap scrollbar-hide py-1.5 border-b' : 'w-[180px] flex-col overflow-y-auto border-r'} bg-muted/20 border-border/40 flex p-2 gap-1 shrink-0`}>
+            <button
+              type="button"
+              onClick={() => setShowQuickJump(true)}
+              className={`${isMobile ? 'px-2.5 py-1.5 shrink-0' : 'w-full px-2.5 py-1.5 mb-1'} flex items-center justify-between gap-1.5 rounded-lg border border-border/60 bg-background/70 hover:bg-background text-[11px] font-mono text-muted-foreground hover:text-foreground transition-colors`}
+              title="Quick Jump (Ctrl/Cmd + K)"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Search size={12} />
+                {!isMobile && 'Quick Jump'}
+              </span>
+              {!isMobile && <kbd className="text-[9px] px-1 py-0.2 rounded bg-muted">⌘K</kbd>}
+            </button>
             <ModuleNavigation
               activeTab={activeTab}
               setActiveTab={setActiveTab}
@@ -1930,10 +2051,44 @@ export const UnifiedAdminDashboard = () => {
                       >
                         Reset defaults
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowMobilePreviewSheet(true)}
+                        className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-background text-xs font-medium text-foreground hover:bg-secondary/60 transition-colors"
+                      >
+                        <Eye size={12} aria-hidden="true" />
+                        Preview
+                      </button>
                     </div>
                     {renderSettingsSaveActions()}
                   </div>
                 </div>
+
+                {showMobilePreviewSheet && (
+                  <div
+                    className="lg:hidden fixed inset-0 z-[95] bg-background/85 backdrop-blur-sm p-4 flex items-center justify-center"
+                    onClick={() => setShowMobilePreviewSheet(false)}
+                  >
+                    <div
+                      className="w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-xl border border-border bg-card p-4 space-y-3.5 shadow-2xl"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Live Preview</h4>
+                        <button
+                          type="button"
+                          onClick={() => setShowMobilePreviewSheet(false)}
+                          aria-label="Close mobile preview"
+                          className="p-1 text-muted-foreground hover:text-foreground rounded"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                      <IntroPreviewCard settings={previewData.settings || {}} isDark={isDark} />
+                      <SiteAppearancePreviewCard settings={previewData.settings || {}} isDark={isDark} />
+                    </div>
+                  </div>
+                )}
 
                 {/* Right Side: Live Preview Simulator */}
                 <div className="hidden lg:flex w-[320px] shrink-0 border-l border-border bg-secondary/20 p-4 pb-6 flex-col overflow-y-auto space-y-3.5">

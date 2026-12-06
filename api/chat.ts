@@ -743,7 +743,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       "- If a question is unrelated to Shivansh's portfolio or work, politely say you only answer questions about Shivansh Vyas's portfolio.",
       "- Cite only facts, metrics, stacks, and URLs present in Retrieved Portfolio Context. Never invent details.",
       "- If specific info is missing from context, state clearly what is not listed and share Shivansh's email/LinkedIn/GitHub from context.",
-      "- Be concise (under ~120 words unless details are asked). Use clean markdown bullets, bold labels, and `[text](url)` links.",
+      "- Be clear and concise. For multi-item lists (such as all projects), give every item cleanly using short bullets with bold title, spaced separator ` — description`, and `[Code](url) · [Live](url)` links so text never runs together.",
     ].join("\n");
 
     const messages = [
@@ -755,8 +755,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
     ];
 
-    const effectiveMaxTokens =
-      typeof maxTokens === "number" && maxTokens > 0 ? Math.min(maxTokens, 360) : 320;
+    const requestedMaxTokens =
+      typeof maxTokens === "number" && maxTokens > 0
+        ? Math.min(Math.max(Math.round(maxTokens), 200), 2000)
+        : 800;
+    const effectiveMaxTokens = isReasoningModel
+      ? Math.max(requestedMaxTokens, 1200)
+      : requestedMaxTokens;
 
     const payload: Record<string, any> = {
       model: activeModel,
@@ -801,6 +806,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const decoder = new TextDecoder();
       let buffer = "";
       let fullStreamed = "";
+      let hitLengthLimit = false;
 
       while (true) {
         const { value, done } = await reader.read();
@@ -817,6 +823,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (!payloadStr || payloadStr === "[DONE]") continue;
           try {
             const parsed = JSON.parse(payloadStr);
+            if (parsed.choices?.[0]?.finish_reason === "length") {
+              hitLengthLimit = true;
+            }
             const delta =
               parsed.choices?.[0]?.delta?.content ??
               parsed.choices?.[0]?.text ??
@@ -831,7 +840,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
 
-      if (cacheKey && fullStreamed.trim()) {
+      if (cacheKey && fullStreamed.trim() && !hitLengthLimit) {
         responseCache.set(cacheKey, { answer: fullStreamed, sources, ts: Date.now() });
       }
       const llmMs = Date.now() - llmStart;

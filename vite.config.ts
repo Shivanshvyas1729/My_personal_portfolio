@@ -119,6 +119,28 @@ export default defineConfig(({ mode }) => {
             if (id.includes('three') || id.includes('@react-three')) {
               return 'vendor-three';
             }
+            // PDF extractor (only needed inside CMS Resume manager)
+            if (id.includes('pdfjs-dist')) {
+              return 'vendor-pdf';
+            }
+            // Charts (only rendered in analytics/CMS)
+            if (id.includes('recharts') || id.includes('d3-')) {
+              return 'vendor-charts';
+            }
+            // Markdown renderer (used in Blog & Chat)
+            if (
+              id.includes('react-markdown') ||
+              id.includes('remark-') ||
+              id.includes('unified') ||
+              id.includes('mdast') ||
+              id.includes('micromark')
+            ) {
+              return 'vendor-markdown';
+            }
+            // Icon set
+            if (id.includes('lucide-react')) {
+              return 'vendor-icons';
+            }
             // Framer Motion
             if (id.includes('framer-motion')) {
               return 'vendor-framer';

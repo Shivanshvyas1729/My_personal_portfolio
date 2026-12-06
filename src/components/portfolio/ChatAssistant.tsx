@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useCMSData } from "@/context/CMSContext";
-import { MessageSquare, X, Send, Bot, User, Loader2, ExternalLink, Trash2 } from "lucide-react";
+import { MessageSquare, X, Send, Bot, User, Loader2, ExternalLink, Trash2, Copy, Check } from "lucide-react";
 import { getChatResponse } from "@/services/chatService";
 import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import ReactMarkdown from "react-markdown";
@@ -69,7 +69,7 @@ const renderContent = (text: string) => (
               href={safeHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary font-medium hover:underline inline-flex items-center gap-0.5 break-all"
+              className="text-primary font-medium hover:underline inline-flex items-center gap-0.5 mr-1 break-words"
             >
               {children}
               <ExternalLink size={10} className="shrink-0 opacity-75" />
@@ -93,6 +93,17 @@ const ChatAssistant = () => {
   const [isStreaming, setIsStreaming] = useState(false);
   const [dimensions, setDimensions] = useState({ w: 360, h: 520 });
   const [isResizing, setIsResizing] = useState(false);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+
+  const handleCopyMessage = async (idx: number, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx(null), 1800);
+    } catch {
+      // Clipboard API fallback ignored if denied
+    }
+  };
   
   const scrollRef = useRef<HTMLDivElement>(null);
   const constraintsRef = useRef<HTMLDivElement>(null);
@@ -337,13 +348,17 @@ const ChatAssistant = () => {
 
             {/* Content Area */}
             <div className={`flex-1 flex flex-col overflow-hidden relative ${isResizing ? 'pointer-events-none' : ''}`}>
-              <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4 scroll-smooth select-text">
+              <div
+                ref={scrollRef}
+                aria-live="polite"
+                className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4 scroll-smooth select-text"
+              >
                 {messages.map((m, i) => (
                   <div key={i} className={`flex gap-3 ${m.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
                     <div className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 border ${m.role === "user" ? "bg-foreground text-background border-foreground" : "bg-secondary text-foreground border-border"}`}>
                       {m.role === "user" ? <User size={13} /> : <Bot size={13} />}
                     </div>
-                    <div className={`max-w-[85%] px-3.5 py-2.5 rounded-lg text-[13px] leading-relaxed relative ${
+                    <div className={`max-w-[85%] px-3.5 py-2.5 rounded-lg text-[13px] leading-relaxed relative group ${
                       m.role === "user" ? "bg-foreground text-background" : "bg-secondary text-foreground border border-border"
                     }`}>
                       {m.role === "bot" ? renderContent(m.content) : m.content}
@@ -352,6 +367,26 @@ const ChatAssistant = () => {
                           aria-hidden="true"
                           className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-primary animate-pulse rounded-[1px]"
                         />
+                      )}
+                      {m.role === "bot" && i > 0 && !(isStreaming && i === messages.length - 1) && (
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyMessage(i, m.content)}
+                          aria-label="Copy response"
+                          className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-mono text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+                        >
+                          {copiedIdx === i ? (
+                            <>
+                              <Check size={10} className="text-primary" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={10} />
+                              Copy
+                            </>
+                          )}
+                        </button>
                       )}
                     </div>
                   </div>
