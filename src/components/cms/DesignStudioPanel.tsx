@@ -504,7 +504,7 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
                   className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <p id={secondaryImgHintId} className="text-[11px] text-pretty text-muted-foreground">
-                  Optional alternate portrait revealed beneath the organic cursor mask in Blob Reveal mode.
+                  Optional alternate portrait revealed beneath the cursor mask in Blob Reveal mode. Saved to <code className="bg-muted px-1 rounded">settings.heroSecondaryImage</code> in <code className="bg-muted px-1 rounded">src/data/portfolio.yaml</code>.
                 </p>
               </div>
             )}

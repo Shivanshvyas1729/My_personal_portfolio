@@ -11,7 +11,11 @@ const Skills = () => {
   const techStack = useCMSData(d => d.techStack) || initialData.techStack;
   const categories = skills?.categories || initialData.skills.categories;
   const allTools = techStack?.all || initialData.techStack.all || [];
-  const featuredTools = new Set(techStack?.featured || initialData.techStack.featured || []);
+  const featuredTools = new Set(
+    (techStack?.featured || initialData.techStack.featured || []).map((t: string) =>
+      String(t).trim().toLowerCase()
+    )
+  );
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const [show3D, setShow3D] = useState(false);
   const [openCategoryIdx, setOpenCategoryIdx] = useState<number | null>(0);
@@ -107,7 +111,7 @@ const Skills = () => {
               <div>
                 <div className="flex flex-wrap gap-2">
                   {allTools.map((tool: string, idx: number) => {
-                    const isFeatured = featuredTools.has(tool);
+                    const isFeatured = featuredTools.has(String(tool).trim().toLowerCase());
                     const hideOnMobile = !showAllTools && idx >= 8;
                     return (
                       <span

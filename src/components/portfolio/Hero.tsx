@@ -89,15 +89,17 @@ const Hero = () => {
       }
 
       const rect = section.getBoundingClientRect();
-      const scrollProgress = clamp(-rect.top, -160, 420);
-      const copyY = clamp(scrollProgress * -0.06, -24, 16);
-      const portraitY = clamp(scrollProgress * 0.1, -18, 36);
+      const scrollProgress = clamp(-rect.top, -160, 460);
+      const depthRatio = clamp((scrollProgress + 160) / 620, 0, 1);
+      const copyY = clamp(scrollProgress * -0.14, -44, 24);
+      const portraitY = clamp(scrollProgress * 0.18, -28, 56);
+      const portraitScale = 1 + depthRatio * 0.035;
 
       if (copyEl) {
         copyEl.style.transform = `translate3d(0, ${copyY.toFixed(1)}px, 0)`;
       }
       if (portraitEl) {
-        portraitEl.style.transform = `translate3d(0, ${portraitY.toFixed(1)}px, 0)`;
+        portraitEl.style.transform = `translate3d(0, ${portraitY.toFixed(1)}px, 0) scale(${portraitScale.toFixed(4)})`;
       }
     };
 
@@ -178,7 +180,22 @@ const Hero = () => {
         />
       )}
 
-      <div className="container mx-auto max-w-6xl relative z-10">
+      <div
+        className={`container mx-auto max-w-6xl relative z-10 ${
+          heroLayout === "poster-parallax"
+            ? "rounded-xl border-2 border-border bg-card/75 backdrop-blur-sm p-5 sm:p-7 md:p-10 shadow-xl"
+            : ""
+        }`}
+      >
+        {heroLayout === "poster-parallax" && (
+          <div className="mb-5 pb-3 border-b border-border/80 flex items-center justify-between gap-3 text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">
+            <span className="inline-flex items-center gap-2">
+              <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+              Poster Edition · Depth Stage
+            </span>
+            <span className="tabular-nums hidden sm:inline">Scroll Parallax Active</span>
+          </div>
+        )}
         <div className="grid md:grid-cols-[1fr,280px] lg:grid-cols-[1fr,320px] gap-6 md:gap-14 items-center">
           <div ref={copyParallaxRef} className="max-w-2xl">
             <div className="flex items-center gap-3 mb-4 md:mb-5">
@@ -314,7 +331,11 @@ const Hero = () => {
           {/* Portrait Column (inline avatar shown above on < md) */}
           <div
             ref={portraitParallaxRef}
-            className="hidden md:block md:order-last md:w-full"
+            className={`hidden md:block md:order-last md:w-full will-change-transform ${
+              heroLayout === "poster-parallax"
+                ? "p-2 rounded-xl border border-border/80 bg-background/80 shadow-lg"
+                : ""
+            }`}
           >
             {heroLayout === "blob-reveal" ? (
               <BlobPortraitHero
