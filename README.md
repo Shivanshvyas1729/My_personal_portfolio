@@ -15,12 +15,13 @@ Set up this portfolio repository for me from scratch, step by step, guiding me c
 1. Clone & Install:
    - If not already cloned, clone my forked repository, cd into the project directory, run `npm install`, and verify Node.js (v18+).
 
-2. Delete Original Author Data First (Mandatory):
-   - Before launching or deploying, remove/reset ALL existing personal data belonging to the original author so I start with a clean slate and can add my own details later using the live website / CRM Matrix (`/admin`):
+2. Delete Original Author Data & Push Clean Repo to GitHub First (Mandatory):
+   - Before setting up services, launching, or deploying, remove/reset ALL existing personal data belonging to the original author so I start with a clean slate and can add my own details later using the live website / CRM Matrix (`/admin`):
      - Clear `src/data/blog.yaml` (`blog: []`) to delete all existing blog posts.
      - Clear `src/data/projects.yaml` (`projects: []`) and `src/data/knowledge/resumes_index.json` (`[]`).
      - Reset `src/data/portfolio.yaml` (`personal`, `hero`, `about`, `experience`, `education`, `resume`, `socials`) and `index.html` (`<title>` and meta tags) to neutral placeholders, or ask me for my Name, Role, and Email first.
      - Update `config.yaml` (`github_owner`, `github_repo`, `cms.owner`, `cms.repo`) to match my forked GitHub repo.
+   - Immediately after clearing those files, commit the wiped starter data and push it to my GitHub repository first (`git add ... && git commit && git push origin main`) — making sure `.env` is NOT committed — before continuing so my remote repo and live CMS start completely clean.
 
 3. Interactive `.env` Setup (Ask Me Step-by-Step):
    - Walk me through configuring `.env` using `npm run setup`. Clearly explain where to get each key and ask me one section at a time (letting me skip optional ones):
@@ -35,7 +36,7 @@ Set up this portfolio repository for me from scratch, step by step, guiding me c
    - Start `npm run dev` and show me how to open `/admin` (or press `Ctrl + L`) to add my own profile, projects, skills, blogs, and upload my resume PDFs through the CMS Matrix UI.
 
 5. Deploy Guide (Vercel):
-   - List the exact Environment Variables to copy from `.env` into Vercel Project Settings, ensure `.env` stays untracked by Git, push my clean repo, and confirm deployment.
+   - List the exact Environment Variables to copy from `.env` into Vercel Project Settings, confirm my pushed clean GitHub branch is connected, and verify deployment.
 ```
 
 ---
