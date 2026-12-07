@@ -1,5 +1,6 @@
 import { portfolioData as initialData } from "@/data/portfolioData";
 import { useCMSData } from "@/context/CMSContext";
+import { logger } from "@/lib/logger";
 import { Mail, Phone, Linkedin, Github, Send, Loader2, CheckCircle, Copy, Check, ArrowUpRight, ChevronDown, MessageSquare } from "lucide-react";
 import { useState, FormEvent, useRef, useMemo } from "react";
 
@@ -7,6 +8,7 @@ const Contact = () => {
   const personal = useCMSData(d => d.personal) || initialData.personal;
   const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [errorDetail, setErrorDetail] = useState("");
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [showFormMobile, setShowFormMobile] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -14,6 +16,7 @@ const Contact = () => {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setStatus("sending");
+    setErrorDetail("");
     try {
       const response = await fetch("/api/contact", {
         method: "POST",
@@ -28,13 +31,41 @@ const Contact = () => {
       if (response.ok) {
         setStatus("sent");
         setForm({ name: "", email: "", message: "" });
+        logger.addLog({
+          action: "CONTACT_SEND",
+          status: "success",
+          message: "Contact form message delivered via /api/contact.",
+        });
       } else {
+        let serverMessage = `HTTP ${response.status}`;
+        try {
+          const data = await response.json();
+          if (data?.message) serverMessage = String(data.message);
+        } catch {
+          // ignore non-JSON error body
+        }
+        console.error(`[Contact] /api/contact failed (${response.status}):`, serverMessage);
+        logger.addLog({
+          action: "CONTACT_SEND",
+          status: "error",
+          message: `Contact send failed (${response.status}): ${serverMessage}`,
+          metadata: { httpStatus: response.status, detail: serverMessage },
+        });
+        setErrorDetail(serverMessage);
         setStatus("error");
       }
-    } catch {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("[Contact] Network error sending message:", err);
+      logger.addLog({
+        action: "CONTACT_SEND",
+        status: "error",
+        message: `Contact send network error: ${msg}`,
+      });
+      setErrorDetail(msg);
       setStatus("error");
     } finally {
-      setTimeout(() => setStatus("idle"), 4000);
+      setTimeout(() => setStatus("idle"), 4500);
     }
   };
 
@@ -209,6 +240,11 @@ const Contact = () => {
                 </>
               )}
             </button>
+            {errorDetail && (
+              <p role="alert" className="text-xs font-mono text-destructive text-center break-words">
+                {errorDetail}
+              </p>
+            )}
             </form>
           </div>
         </div>

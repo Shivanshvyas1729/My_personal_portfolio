@@ -11,12 +11,18 @@ export default async function handler(req: any, res: any) {
     return res.status(400).json({ message: "Missing required fields" });
   }
 
-  const { serviceId, templateId, apiKey } = getEmailJsConfig();
+  const { serviceId, templateId, apiKey, privateKey } = getEmailJsConfig();
   if (!serviceId || !templateId || !apiKey) {
+    const msg =
+      "Contact email is not configured on the server yet (set EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, and EMAIL_API_KEY).";
+    console.error("[/api/contact] Configuration missing:", {
+      hasServiceId: Boolean(serviceId),
+      hasTemplateId: Boolean(templateId),
+      hasApiKey: Boolean(apiKey),
+    });
     return res.status(503).json({
       success: false,
-      message:
-        "Contact email is not configured on the server yet (set EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, and EMAIL_API_KEY).",
+      message: msg,
     });
   }
 
@@ -24,6 +30,7 @@ export default async function handler(req: any, res: any) {
     service_id: serviceId,
     template_id: templateId,
     user_id: apiKey,
+    ...(privateKey ? { accessToken: privateKey } : {}),
     template_params: {
       name,
       email,
@@ -52,8 +59,14 @@ export default async function handler(req: any, res: any) {
     }
 
     const errorText = await response.text();
-    return res.status(500).json({ success: false, message: errorText });
+    console.error(`[/api/contact] EmailJS rejected request (HTTP ${response.status}):`, errorText);
+    return res.status(response.status || 500).json({
+      success: false,
+      status: response.status,
+      message: errorText || `EmailJS error (${response.status})`,
+    });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    console.error("[/api/contact] Network/fetch exception:", error);
+    return res.status(500).json({ success: false, message: error?.message || "Unexpected server error" });
   }
 }

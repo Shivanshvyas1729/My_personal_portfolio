@@ -358,6 +358,7 @@ export function getEmailJsConfig() {
     serviceId: (localEnv.EMAILJS_SERVICE_ID || process.env.EMAILJS_SERVICE_ID)?.trim(),
     templateId: (localEnv.EMAILJS_TEMPLATE_ID || process.env.EMAILJS_TEMPLATE_ID)?.trim(),
     apiKey: (localEnv.EMAIL_API_KEY || process.env.EMAIL_API_KEY)?.trim(),
+    privateKey: (localEnv.EMAILJS_PRIVATE_KEY || process.env.EMAILJS_PRIVATE_KEY)?.trim(),
   };
 }
 
