@@ -14,6 +14,9 @@ import {
   resolveSetCommand,
   autoHashPlaintextPassword,
   parseEnvFile,
+  parseGitRemoteUrl,
+  detectGitOriginInfo,
+  applyUnchangingDefaults,
 } from "../../scripts/setup-env.mjs";
 
 describe("Server Security & Hashing", () => {
@@ -160,5 +163,38 @@ describe("Server Security & Hashing", () => {
     const runtime = getRuntimeConfig();
     expect(runtime.owner).toBe("buyer-org");
     expect(runtime.repo).toBe("buyer-portfolio");
+  });
+
+  it("parses cloned git remote URLs and applies local setup defaults without clobbering existing values", () => {
+    expect(parseGitRemoteUrl("https://github.com/Alice/my.portfolio.git")).toEqual({
+      owner: "Alice",
+      repo: "my.portfolio",
+    });
+    expect(parseGitRemoteUrl("git@github.com:Bob/ai-site.git")).toEqual({
+      owner: "Bob",
+      repo: "ai-site",
+    });
+
+    const detected = detectGitOriginInfo();
+    expect(detected.owner).toBeTruthy();
+    expect(detected.repo).toBeTruthy();
+    expect(detected.branch).toBeTruthy();
+
+    const emptyMap = parseEnvFile("GITHUB_OWNER=YourGitHubUsername\nGITHUB_REPO=YourRepoName\n");
+    const updates: Record<string, string> = {};
+    applyUnchangingDefaults(emptyMap, updates);
+    expect(updates.GITHUB_OWNER).toBe(detected.owner);
+    expect(updates.GITHUB_REPO).toBe(detected.repo);
+    expect(updates.GITHUB_BRANCH).toBe(detected.branch);
+    expect(updates.CMS_MODE).toBe("local");
+    expect(updates.ADMIN_USERNAME).toBe("admin");
+    expect(updates.AUTH_SECRET).toMatch(/^[a-f0-9]{64}$/);
+
+    const existingMap = parseEnvFile(
+      "GITHUB_OWNER=CustomOwner\nGITHUB_REPO=CustomRepo\nGITHUB_BRANCH=dev\nCMS_MODE=github\nADMIN_USERNAME=boss\nAUTH_SECRET=custom_real_secret_key_value_12345\n"
+    );
+    const keepUpdates: Record<string, string> = {};
+    applyUnchangingDefaults(existingMap, keepUpdates);
+    expect(keepUpdates).toEqual({});
   });
 });

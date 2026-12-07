@@ -1,11 +1,50 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { execSync } from "node:child_process";
 import readline from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { stdin as input, stdout as output } from "node:process";
 
 const ENV_PATH = path.resolve(process.cwd(), ".env");
+
+export function parseGitRemoteUrl(remoteUrl) {
+  const cleaned = String(remoteUrl || "").trim();
+  const match = cleaned.match(/github\.com[/:]([^/]+)\/([^/\s]+?)(?:\.git)?$/i);
+  if (!match) return null;
+  return { owner: match[1], repo: match[2] };
+}
+
+export function detectGitOriginInfo() {
+  let owner = "Shivanshvyas1729";
+  let repo = "My_personal_portfolio";
+  let branch = "main";
+  try {
+    const remoteUrl = execSync("git remote get-url origin", {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const parsed = parseGitRemoteUrl(remoteUrl);
+    if (parsed) {
+      owner = parsed.owner;
+      repo = parsed.repo;
+    }
+  } catch {
+    // fallback to template defaults
+  }
+  try {
+    const currentBranch = execSync("git rev-parse --abbrev-ref HEAD", {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (currentBranch && currentBranch !== "HEAD") {
+      branch = currentBranch;
+    }
+  } catch {
+    // fallback to main
+  }
+  return { owner, repo, branch };
+}
 
 const KEY_ALIASES = {
   "ai-key": "AI_API_KEY",
@@ -309,6 +348,7 @@ Flags also supported:
 }
 
 function printConfigList(current) {
+  const gitInfo = detectGitOriginInfo();
   const rows = [
     ["AI_API_KEY", maskSecret(current.get("AI_API_KEY"))],
     ["AI_MODEL", current.get("AI_MODEL") || "(provider default)"],
@@ -323,11 +363,11 @@ function printConfigList(current) {
           : "None",
     ],
     ["AUTH_SECRET", current.get("AUTH_SECRET") ? maskSecret(current.get("AUTH_SECRET")) : "(auto-derived / optional)"],
-    ["GITHUB_OWNER", current.get("GITHUB_OWNER") || "(fallback config.yaml)"],
-    ["GITHUB_REPO", current.get("GITHUB_REPO") || "(fallback config.yaml)"],
-    ["GITHUB_BRANCH", current.get("GITHUB_BRANCH") || "main"],
+    ["GITHUB_OWNER", current.get("GITHUB_OWNER") || `${gitInfo.owner} (auto-detected)`],
+    ["GITHUB_REPO", current.get("GITHUB_REPO") || `${gitInfo.repo} (auto-detected)`],
+    ["GITHUB_BRANCH", current.get("GITHUB_BRANCH") || gitInfo.branch],
     ["GITHUB_TOKEN", maskSecret(current.get("GITHUB_TOKEN"))],
-    ["CMS_MODE", current.get("CMS_MODE") || "github"],
+    ["CMS_MODE", current.get("CMS_MODE") || "local"],
     ["EMAILJS_SERVICE_ID", current.get("EMAILJS_SERVICE_ID") || "(optional)"],
     ["EMAILJS_TEMPLATE_ID", current.get("EMAILJS_TEMPLATE_ID") || "(optional)"],
     ["EMAIL_API_KEY", maskSecret(current.get("EMAIL_API_KEY"))],
@@ -341,6 +381,29 @@ function printConfigList(current) {
     console.log(`  ${k.padEnd(31)} ${v}`);
   }
   console.log("");
+}
+
+export function applyUnchangingDefaults(current, updates) {
+  const gitInfo = detectGitOriginInfo();
+  if (!current.get("GITHUB_OWNER") || isPlaceholder(current.get("GITHUB_OWNER"))) {
+    updates.GITHUB_OWNER = gitInfo.owner;
+  }
+  if (!current.get("GITHUB_REPO") || isPlaceholder(current.get("GITHUB_REPO"))) {
+    updates.GITHUB_REPO = gitInfo.repo;
+  }
+  if (!current.get("GITHUB_BRANCH")) {
+    updates.GITHUB_BRANCH = gitInfo.branch;
+  }
+  if (!current.get("CMS_MODE")) {
+    updates.CMS_MODE = "local";
+  }
+  if (!current.get("ADMIN_USERNAME")) {
+    updates.ADMIN_USERNAME = "admin";
+  }
+  if (!current.get("AUTH_SECRET") || isPlaceholder(current.get("AUTH_SECRET"))) {
+    updates.AUTH_SECRET = crypto.randomBytes(32).toString("hex");
+  }
+  return gitInfo;
 }
 
 async function promptAiSection(rl, current, updates, removeKeys) {
@@ -376,22 +439,27 @@ async function promptAiSection(rl, current, updates, removeKeys) {
   console.log(`  -> Provider: ${inferProviderLabel(effectiveKey, effectiveBaseUrl)}\n`);
 }
 
-async function promptAdminSection(rl, current, updates, removeKeys) {
+async function promptAdminSection(rl, current, updates, removeKeys, askUsername) {
   console.log("── 2. Admin Credentials (/admin) ─────────────────────────────────────────");
-  console.log("   Plaintext passwords are automatically hashed into ADMIN_PASSWORD_HASH (scrypt).\n");
+  console.log("   Plaintext passwords are automatically hashed into ADMIN_PASSWORD_HASH (scrypt).");
 
   const currentUser = current.get("ADMIN_USERNAME") || "admin";
-  const enteredAdminUser = (await rl.question(`Admin Username [${currentUser}]: `)).trim();
-  if (enteredAdminUser) updates.ADMIN_USERNAME = enteredAdminUser;
-  else if (!current.get("ADMIN_USERNAME")) updates.ADMIN_USERNAME = currentUser;
+  if (askUsername) {
+    const enteredAdminUser = (await rl.question(`Admin Username [${currentUser} — Enter for default]: `)).trim();
+    if (enteredAdminUser) updates.ADMIN_USERNAME = enteredAdminUser;
+    else if (!current.get("ADMIN_USERNAME")) updates.ADMIN_USERNAME = currentUser;
+  } else {
+    if (!current.get("ADMIN_USERNAME")) updates.ADMIN_USERNAME = currentUser;
+    console.log(`   Admin Username auto-saved: ${currentUser} (change anytime via: npm run setup -- set username <name>)\n`);
+  }
 
   const hasHash = Boolean(current.get("ADMIN_PASSWORD_HASH") && !isPlaceholder(current.get("ADMIN_PASSWORD_HASH")));
   const hasPlain = Boolean(current.get("ADMIN_PASSWORD") && !isPlaceholder(current.get("ADMIN_PASSWORD")));
   const passLabel = hasHash
-    ? "hashed — Enter to keep, or type new password"
+    ? "hashed — Enter to keep default"
     : hasPlain
-      ? "plaintext detected — Enter to auto-hash existing, or type new password"
-      : "type password to auto-hash";
+      ? "plaintext detected — Enter to auto-hash existing"
+      : "type password to auto-hash, or Enter to skip";
   const enteredAdminPass = (await rl.question(`Admin Password [${passLabel}]: `)).trim();
   let autoHashedExisting = false;
   if (enteredAdminPass) {
@@ -406,10 +474,11 @@ async function promptAdminSection(rl, current, updates, removeKeys) {
   return autoHashedExisting;
 }
 
-async function promptGithubSection(rl, current, updates, askConfirm) {
+async function promptGithubSection(rl, current, updates, askConfirm, gitInfo) {
+  console.log(`   Auto-detected Repo & Local Mode: ${gitInfo.owner}/${gitInfo.repo} (${gitInfo.branch}), CMS_MODE=${current.get("CMS_MODE") || "local"}`);
   if (askConfirm) {
     const answer = (
-      await rl.question("── 3. GitHub CMS & Live Sync (Optional — press Enter to skip) ──── Configure now? (y/N): ")
+      await rl.question("── 3. GitHub Token (Optional — press Enter to skip / keep default) ── Add/update GITHUB_TOKEN now? (y/N): ")
     )
       .trim()
       .toLowerCase();
@@ -418,30 +487,18 @@ async function promptGithubSection(rl, current, updates, askConfirm) {
       return;
     }
   } else {
-    console.log("── GitHub CMS & Live Sync (Optional) ─────────────────────────────────────");
+    console.log("── GitHub Fine-Grained Token (Optional) ──────────────────────────────────");
   }
-  console.log("   How to get a GitHub PAT:");
-  console.log("     GitHub -> Settings -> Developer settings -> Personal access tokens -> Tokens (classic)");
-  console.log("     Click Generate new token (classic) and enable the `repo` scope.\n");
+  console.log("   How to create a GitHub Fine-Grained Personal Access Token:");
+  console.log("     1. GitHub -> Profile menu -> Settings -> Developer settings");
+  console.log("     2. Personal access tokens -> Fine-grained tokens -> Generate new token");
+  console.log("     3. Set Expiration: No expiration");
+  console.log("     4. Repository access -> Only select repositories -> pick your portfolio repo");
+  console.log("     5. Permissions -> Add permissions -> Contents -> Read and write");
+  console.log("     6. Generate token and copy/save it safely for .env and Vercel.\n");
 
-  const currentOwner = current.get("GITHUB_OWNER") || "";
-  const enteredOwner = (await rl.question(`GitHub Owner [${currentOwner || "keep config.yaml / auto"}]: `)).trim();
-  if (enteredOwner) updates.GITHUB_OWNER = enteredOwner;
-
-  const currentRepo = current.get("GITHUB_REPO") || "";
-  const enteredRepo = (await rl.question(`GitHub Repo [${currentRepo || "keep config.yaml / auto"}]: `)).trim();
-  if (enteredRepo) updates.GITHUB_REPO = enteredRepo;
-
-  const currentBranch = current.get("GITHUB_BRANCH") || "main";
-  const enteredBranch = (await rl.question(`GitHub Branch [${currentBranch}]: `)).trim();
-  if (enteredBranch) updates.GITHUB_BRANCH = enteredBranch;
-
-  const enteredToken = (await rl.question(`GitHub Token [${maskSecret(current.get("GITHUB_TOKEN"))}]: `)).trim();
+  const enteredToken = (await rl.question(`GitHub Token [${maskSecret(current.get("GITHUB_TOKEN"))} — Enter to skip]: `)).trim();
   if (enteredToken) updates.GITHUB_TOKEN = enteredToken;
-
-  const currentMode = current.get("CMS_MODE") || "github";
-  const enteredMode = (await rl.question(`CMS Mode (github/local) [${currentMode}]: `)).trim();
-  if (enteredMode) updates.CMS_MODE = enteredMode;
   console.log("");
 }
 
@@ -594,26 +651,23 @@ async function run() {
 
     const rl = readline.createInterface({ input, output });
     try {
-      console.log("\n=== Portfolio CLI Configure (press Enter to keep existing / skip optional) ===\n");
+      console.log("\n=== Portfolio CLI Configure (Press Enter on any prompt for default settings) ===\n");
+      const gitInfo = applyUnchangingDefaults(current, updates);
 
       if (section === "all" || section === "ai") {
         await promptAiSection(rl, current, updates, removeKeys);
       }
       if (section === "all" || section === "admin") {
-        autoHashedExisting = await promptAdminSection(rl, current, updates, removeKeys);
+        autoHashedExisting = await promptAdminSection(rl, current, updates, removeKeys, section === "admin");
       }
       if (section === "all" || section === "github") {
-        await promptGithubSection(rl, current, updates, section === "all");
+        await promptGithubSection(rl, current, updates, section === "all", gitInfo);
       }
       if (section === "all" || section === "email" || section === "emailjs") {
         await promptEmailSection(rl, current, updates, section === "all");
       }
       if (section === "all" || section === "cloudinary") {
         await promptCloudinarySection(rl, current, updates, section === "all");
-      }
-
-      if (!current.get("AUTH_SECRET") || isPlaceholder(current.get("AUTH_SECRET"))) {
-        updates.AUTH_SECRET = crypto.randomBytes(32).toString("hex");
       }
     } finally {
       rl.close();

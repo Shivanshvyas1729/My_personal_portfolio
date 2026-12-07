@@ -15,7 +15,7 @@ import { ResumesRagAdmin } from './ResumesRagAdmin';
 import { PortfolioData, Project, DESIGN_STUDIO_DEFAULTS, THEME_PRESET_DEFAULTS, resolveEffectiveThemeSettings, type ThemePreset } from '@/data/portfolioData';
 import { DesignStudioPanel } from './DesignStudioPanel';
 import { ErrorBoundary } from './ErrorBoundary';
-import { ChevronDown, RefreshCw, AlertTriangle, ListRestart, ScrollText, Layout, User, Award, GraduationCap, RotateCcw, Save, Undo2, Github, BookOpen, SlidersHorizontal, Bot, Sparkles, Type, Search, Eye, X, HeartPulse, Archive, Layers } from 'lucide-react';
+import { ChevronDown, RefreshCw, AlertTriangle, ListRestart, ScrollText, Layout, User, Award, GraduationCap, RotateCcw, Save, Undo2, Github, BookOpen, SlidersHorizontal, Bot, Sparkles, Type, Search, Eye, X, HeartPulse, Archive, Layers, Copy, Check } from 'lucide-react';
 import {
   computePendingDiffs,
   PendingChangesDrawer,
@@ -1162,6 +1162,18 @@ export const UnifiedAdminDashboard = () => {
   const [showDiffDrawer, setShowDiffDrawer] = useState(false);
   const [quickProjectEditId, setQuickProjectEditId] = useState<number | null>(null);
   const [quickBlogEditId, setQuickBlogEditId] = useState<number | null>(null);
+  const [copiedLogId, setCopiedLogId] = useState<string | null>(null);
+
+  const handleCopyAuditText = useCallback(async (text: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedLogId(id);
+      toast.success(id === 'all' ? 'Copied all audit logs!' : 'Copied log entry!');
+      setTimeout(() => setCopiedLogId((cur) => (cur === id ? null : cur)), 1800);
+    } catch {
+      toast.error('Clipboard copy failed');
+    }
+  }, []);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -2572,18 +2584,39 @@ export const UnifiedAdminDashboard = () => {
 
             {activeTab === 'logs' && (
               <div className="flex-1 flex flex-col overflow-hidden">
-                <div className="flex items-center justify-between p-4 sm:p-6 border-b border-border/40 shrink-0">
+                <div className="flex items-center justify-between p-4 sm:p-6 border-b border-border/40 shrink-0 gap-2">
                   <div className="flex items-center gap-2">
                     <ScrollText size={18} className="text-primary" />
                     <h3 className="text-lg font-bold">Audit Logs</h3>
                   </div>
-                  <button
-                    onClick={clearLogs}
-                    className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-destructive transition-colors px-2 py-1 rounded-md hover:bg-destructive/5"
-                  >
-                    <ListRestart size={14} />
-                    Clear History
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {auditLogs.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const dump = auditLogs
+                            .map((l) =>
+                              `[${l.timestamp}] [${l.status.toUpperCase()}] ${l.action}: ${l.message}${
+                                l.metadata ? `\n${JSON.stringify(l.metadata, null, 2)}` : ''
+                              }`
+                            )
+                            .join('\n\n');
+                          void handleCopyAuditText(dump, 'all');
+                        }}
+                        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md border border-border/50 bg-background/70 hover:bg-secondary/60"
+                      >
+                        {copiedLogId === 'all' ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+                        {copiedLogId === 'all' ? 'Copied' : 'Copy All'}
+                      </button>
+                    )}
+                    <button
+                      onClick={clearLogs}
+                      className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-destructive transition-colors px-2 py-1 rounded-md hover:bg-destructive/5"
+                    >
+                      <ListRestart size={14} />
+                      Clear History
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-2 bg-muted/5">
@@ -2604,7 +2637,24 @@ export const UnifiedAdminDashboard = () => {
                               }`}>
                               {log.action}
                             </span>
-                            <span className="text-muted-foreground/40 group-hover:opacity-100 opacity-0 transition-opacity">ID: {log.id}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-muted-foreground/40 group-hover:opacity-100 opacity-0 transition-opacity">ID: {log.id}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const entryText = `[${log.timestamp}] [${log.status.toUpperCase()}] ${log.action}: ${log.message}${
+                                    log.metadata ? `\n${JSON.stringify(log.metadata, null, 2)}` : ''
+                                  }`;
+                                  void handleCopyAuditText(entryText, log.id);
+                                }}
+                                aria-label="Copy log entry"
+                                title="Copy log"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-border/50 bg-background text-[10px] text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors"
+                              >
+                                {copiedLogId === log.id ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
+                                {copiedLogId === log.id ? 'Copied' : 'Copy'}
+                              </button>
+                            </div>
                           </div>
                           <div className="text-foreground/80">{log.message}</div>
                           {log.metadata && (

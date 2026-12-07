@@ -26,11 +26,19 @@ Set up this portfolio repository for me from scratch. Follow these steps strictl
      - Update `config.yaml` (`github_owner`, `github_repo`, `github_branch`, `cms.owner`, `cms.repo`, `cms.branch`) to match my forked GitHub username and repo.
    - Immediately stage, commit, and push these wiped files to my GitHub repository (`git push origin main`) FIRST — verifying `.env` is NOT staged — so my remote repo and live CMS history start 100% clean before continuing.
 
-3. Guided `.env` Setup (Ask Me Step-by-Step Using `npm run setup`):
-   - Walk me through one section at a time, explain clearly where to obtain each credential, let me type "skip" on any optional section without erasing existing keys, and write `.env` with `npm run setup`:
+3. Guided `.env` Setup (`npm run setup` — auto-fills unchanging defaults; press **Enter** for default settings):
+   - Explain clearly to the user: **`GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`** (auto-detected from the cloned `git remote` URL, defaulting to `Shivanshvyas1729` / `My_personal_portfolio` / `main`), **`CMS_MODE=local`**, **`ADMIN_USERNAME=admin`**, and internal **`AUTH_SECRET`** are auto-saved automatically so the setup does NOT ask unchanging settings. Only provide the credentials you want to set (or press **Enter** / type `skip` for optional defaults):
      - A. AI Assistant (`/api/chat`): Only `AI_API_KEY` and `AI_MODEL` are required (`OPENAI_*` and `GROQ_*` are NOT needed). `AI_BASE_URL` is optional and auto-detected from key prefixes (`gsk_` = Groq from console.groq.com, `AIza` = Gemini from aistudio.google.com, `sk-or-` = OpenRouter, `sk-` = OpenAI, or custom endpoint). Ask for my API key and preferred model (suggest `llama-3.1-8b-instant` for Groq or `gemini-2.5-flash` for Gemini) and apply with `npm run setup -- set ai-key ...` and `npm run setup -- set ai-model ...`.
-     - B. Admin Login (`/admin` & CRM Matrix): Ask for my `ADMIN_USERNAME` and chosen admin password, then run `npm run setup -- set username <user>` and `npm run setup -- set password <pass>` (auto-hashes with `scrypt:` into `ADMIN_PASSWORD_HASH` and auto-generates internal `AUTH_SECRET`, which is optional and not a login password). Plaintext `ADMIN_PASSWORD` is also supported only if `ADMIN_PASSWORD_HASH` is unset.
-     - C. GitHub Live CMS Sync (Optional — needed to commit edits from live site): Explain how to create a Classic PAT at `GitHub -> Settings -> Developer settings -> Personal access tokens -> Tokens (classic) -> Generate new token` with the `repo` scope, then run `npm run setup -- github` (Vercel and local git auto-detect owner/repo from the fork).
+     - B. Admin Login (`/admin` & CRM Matrix): `ADMIN_USERNAME` (`admin`) and internal `AUTH_SECRET` are auto-saved automatically. Ask only for my chosen admin password (if I want to set or change it), then run `npm run setup -- set password <pass>` which hashes it properly with `scrypt:` into `ADMIN_PASSWORD_HASH` (plaintext `ADMIN_PASSWORD` is also supported only if `ADMIN_PASSWORD_HASH` is unset).
+     - C. GitHub Live CMS Sync (Optional locally; needed to save edits from the live deployed Vercel site): Keep `CMS_MODE=local` in `.env` by default. Walk me through creating a **Fine-grained Personal Access Token**:
+       1. GitHub -> click profile avatar -> **Settings**
+       2. Left sidebar bottom -> **Developer settings**
+       3. **Personal access tokens** -> **Fine-grained tokens** -> **Generate new token**
+       4. Set **Expiration** -> **No expiration**
+       5. Under **Repository access** -> **Only select repositories** -> select the forked portfolio repo
+       6. Under **Permissions** -> **Add permissions** -> **Contents** -> set **Access: Read and write** *(Metadata: Read-only is selected automatically)*
+       7. Click **Generate token**
+       8. **Save the token in Notepad / a safe note** right away so it can be pasted into `.env` (`GITHUB_TOKEN`) and Vercel Environment Variables, then apply with `npm run setup -- set github-token <token>` (or `npm run setup -- github`).
      - D. EmailJS Contact Form (`/api/contact`, Optional): Explain where to get keys on `emailjs.com` (`Email Services` -> `EMAILJS_SERVICE_ID`, `Email Templates` using `{{name}}`, `{{email}}`, `{{time}}`, `{{message}}` + Auto-Reply tab -> `EMAILJS_TEMPLATE_ID`, `Account -> API Keys` Public Key -> `EMAIL_API_KEY` — see templates in README), and run `npm run setup -- email` if desired (if omitted, `/api/contact` cleanly returns HTTP `503`).
      - E. Cloudinary Media Uploads (Optional — direct image/resume uploads in CMS): Explain how to get keys on `cloudinary.com` (`Dashboard -> Programmable Media -> Cloud Name` -> `VITE_CLOUDINARY_CLOUD_NAME`; `Settings -> Upload -> Upload presets -> Add upload preset` with Signing Mode = `Unsigned` -> `VITE_CLOUDINARY_UPLOAD_PRESET`), and run `npm run setup -- cloudinary` if desired.
    - Run `npm run setup -- list` to verify masked configuration safely without printing raw secrets.
@@ -299,35 +307,34 @@ For the best development experience, install these extensions in VS Code:
 
 ## 🔑 GitHub Personal Access Token Setup
 
-This project requires a GitHub Personal Access Token (PAT) to allow the CMS to read and write directly to your repository in production.
+This project uses a scoped **Fine-grained Personal Access Token** so the CMS can commit YAML/resume updates directly to your portfolio repository in production.
 
-### Step-by-Step Guide
+### Step-by-Step Guide (Fine-Grained Token)
 
-1. Open GitHub and log in to your account.
-2. Go to: **Settings** → **Developer Settings** → **Personal Access Tokens** → **Tokens (classic)**
-3. Click on the **"Generate new token"** button (select *Generate new token (classic)*).
-4. Give your token a descriptive name (e.g., `Portfolio CMS Token`) and set an expiration date (or leave it as *No expiration* for convenience, though rotation is more secure).
-5. Select the following scopes (permissions):
-   - `repo` (Full control of private repositories)
-   - `workflow` (Update GitHub Action workflows)
-   - Make sure you have **read/write** permissions enabled.
-6. Click **Generate token**.
-7. **Copy and save the token securely.** GitHub will never show it to you again.
-8. **⚠️ SECURITY WARNING:** Never commit this token to version control (GitHub). If you do, GitHub will automatically revoke it.
+1. Open GitHub and click your profile picture (top-right) → **Settings**.
+2. Scroll down the left sidebar and click **Developer settings** (bottom link).
+3. Expand **Personal access tokens** → select **Fine-grained tokens** → click **Generate new token**.
+4. Give your token a name (e.g., `My portfolio`) and set **Expiration** to **No expiration**.
+5. Under **Repository access**, select **Only select repositories** → pick **only** your portfolio repository (e.g., `YourUsername/My_personal_portfolio`).
+6. Under **Permissions** → **Repository permissions** → click **+ Add permissions** → choose **Contents** and set **Access: Read and write** *(GitHub automatically adds **Metadata: Read-only** as required)*.
+7. Click **Generate token**.
+8. **Copy the token immediately and save it in Notepad / a safe note** so you can paste it into `.env` and Vercel Environment Variables — GitHub will not display it again.
+9. **⚠️ SECURITY WARNING:** Never commit this token to GitHub. Keep it only in `.env` (gitignored) and your Vercel project secrets.
 
 ### Adding Token to Environment
 
-Add your newly generated token to your `.env` file:
+Either paste it during `npm run setup` (or save via `npm run setup -- set github-token github_pat_...`), or add it directly to `.env`:
 
 ```env
-GITHUB_TOKEN=your_github_token
+GITHUB_TOKEN=github_pat_...
 ```
+
+> **Note:** On local development, `.env` defaults `CMS_MODE=local` (writes directly to disk). When deploying on Vercel, set `CMS_MODE=github` and paste the same `GITHUB_TOKEN` into **Vercel → Settings → Environment Variables**.
 
 ### Authentication & Usage
 
-- **For pushing code:** You can use this token as your password when using `git remote` operations over HTTPS.
-- **GitHub CLI:** Authenticate via `gh auth login` and provide your token when prompted.
-- **Revoking/Regenerating:** If your token is ever compromised, immediately return to the Developer Settings page, click **Delete** next to the token, and generate a new one. Update your `.env` and Vercel environment variables with the new token.
+- **CMS & Resume Sync:** Powers commits to `src/data/*.yaml` and `src/data/knowledge/resumes_index.json` when `CMS_MODE=github` in production.
+- **Revoking/Regenerating:** If your token is ever exposed, open **Developer settings → Fine-grained tokens**, delete or revoke it, generate a new one with `Contents: Read and write`, and update `.env` and Vercel.
 
 ---
 
@@ -561,10 +568,11 @@ Create a `.env` file in the project root (never commit it). Below are all requir
 | **`AI_API_KEY`** | Universal server-only AI API key for `/api/chat` RAG (Groq, OpenRouter, Gemini, xAI, OpenAI, etc.) | **Required** (AI Chat/RAG) | `gsk_...` |
 | **`AI_MODEL`** | Default chat model used by `/api/chat` | **Recommended** | `llama-3.1-8b-instant` |
 | **`AI_BASE_URL`** | Optional OpenAI-compatible provider base URL *(auto-detected from key prefix when omitted)* | Optional | `https://api.groq.com/openai/v1` |
-| **`GITHUB_TOKEN`** | Classic GitHub PAT (`repo` scope) for live CMS & resume index commits | **Required** (Production) | `github_pat_...` |
-| **`GITHUB_OWNER`** | Target GitHub account / organization *(set for forks to override `config.yaml`)* | **Required for forks** | `YourGitHubUsername` |
-| **`GITHUB_REPO`** | Target GitHub repository name *(set for forks to override `config.yaml`)* | **Required for forks** | `YourRepoName` |
-| **`GITHUB_BRANCH`** | Target Git branch for CMS updates | Optional (Default: `main`) | `main` |
+| **`GITHUB_TOKEN`** | Fine-grained GitHub PAT (`Contents: Read and write` on portfolio repo) for live CMS commits | **Required** (Production) | `github_pat_...` |
+| **`CMS_MODE`** | `local` writes YAML/JSON on disk (default in `.env`); `github` commits via GitHub API | **Auto-default (`local`)** | `local` / `github` |
+| **`GITHUB_OWNER`** | Auto-filled from cloned `git remote` by `npm run setup` | **Auto-detected** | `Shivanshvyas1729` |
+| **`GITHUB_REPO`** | Auto-filled from cloned `git remote` by `npm run setup` | **Auto-detected** | `My_personal_portfolio` |
+| **`GITHUB_BRANCH`** | Auto-filled active git branch by `npm run setup` | Optional (Default: `main`) | `main` |
 | **`EMAILJS_SERVICE_ID`** | Service ID used by `/api/contact` | Optional (Contact Form) | `service_...` |
 | **`EMAILJS_TEMPLATE_ID`** | Template ID used by `/api/contact` | Optional (Contact Form) | `template_...` |
 | **`EMAIL_API_KEY`** | Public Key used by `/api/contact` | Optional (Contact Form) | `your_public_key` |
