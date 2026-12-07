@@ -303,13 +303,20 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
 
   const selectThemePreset = (presetId: ThemePreset) => {
     const presetDefaults = THEME_PRESET_DEFAULTS[presetId];
+    // Preserve the active swap timer when previewing/selecting themes:
+    // if periods already elapsed since anchor, normalize anchor to the current cycle's start
+    // so the clicked theme previews cleanly without resetting remaining countdown time.
+    const preservedAnchorUpdate =
+      autoSwapEnabled && effectiveTheme.elapsedPeriods > 0 && effectiveTheme.lastSwapAtMs !== null
+        ? { themeAutoSwapAnchor: new Date(effectiveTheme.lastSwapAtMs).toISOString() }
+        : {};
     onUpdate({
       ...settings,
       themePreset: presetId,
       themePrimaryColor: presetDefaults.accentColor,
       themeAccentColor: presetDefaults.accentColor,
       themeFontFamily: presetDefaults.fontFamily,
-      ...(autoSwapEnabled ? { themeAutoSwapAnchor: new Date().toISOString() } : {}),
+      ...preservedAnchorUpdate,
     });
   };
 

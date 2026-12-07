@@ -764,6 +764,34 @@ describe("Design Studio Portfolio Layouts & Components", () => {
       );
     });
 
+    it("preserves existing auto-swap anchor timer when clicking a theme card to preview", () => {
+      const fiveHoursAgoIso = new Date(Date.now() - 5 * 3_600_000).toISOString();
+      const onUpdate = vi.fn();
+
+      render(
+        <DesignStudioPanel
+          settings={{
+            themePreset: "hand-drawn",
+            themeAutoSwapEnabled: true,
+            themeAutoSwapDays: 1,
+            themeAutoSwapAnchor: fiveHoursAgoIso,
+          }}
+          onUpdate={onUpdate}
+          onResetDesignDefaults={vi.fn()}
+        />
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /Design Studio/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Softly Analog Wellness/i }));
+
+      expect(onUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          themePreset: "softly",
+          themeAutoSwapAnchor: fiveHoursAgoIso,
+        })
+      );
+    });
+
     it("renders Auto-Swap toggle, 7-day default interval editor, and preset default sync inside DesignStudioPanel", () => {
       const onUpdate = vi.fn();
       render(
