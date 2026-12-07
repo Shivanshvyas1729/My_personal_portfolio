@@ -8,7 +8,8 @@ import { ThemeProvider, useTheme } from "@/hooks/useTheme";
 import { hexToHslString } from "@/lib/themeSetup";
 import { AuthProvider } from "./hooks/useAuth";
 import { CMSProvider, useCMSData } from "./context/CMSContext";
-import { resolveEffectiveThemeSettings, THEME_PRESET_DEFAULTS, type ThemePreset } from "./data/portfolioData";
+import { THEME_PRESET_DEFAULTS, type ThemePreset } from "./data/portfolioData";
+import { useEffectiveTheme } from "./hooks/useEffectiveTheme";
 import IntroTransition from "./components/portfolio/IntroTransition";
 import ChatAssistant from "./components/portfolio/ChatAssistant";
 import { AdminAuth } from "./components/blog/AdminAuth";
@@ -62,29 +63,9 @@ function AppShell() {
   const isHomePage = location.pathname === "/";
   const isAdminRoute = location.pathname === "/admin";
 
-  const [swapTick, setSwapTick] = useState(0);
-  const effectiveTheme = resolveEffectiveThemeSettings(settings);
+  const effectiveTheme = useEffectiveTheme(settings);
   const activePreset: ThemePreset = effectiveTheme.preset;
   const presetDefaults = THEME_PRESET_DEFAULTS[activePreset];
-
-  // Re-evaluate auto-swap schedule on interval boundary or when tab wakes up
-  useEffect(() => {
-    void swapTick;
-    if (!effectiveTheme.nextSwapAtMs) return;
-    const delayMs = Math.max(
-      1000,
-      Math.min(effectiveTheme.nextSwapAtMs - Date.now() + 500, 2_147_483_000),
-    );
-    const timer = window.setTimeout(() => setSwapTick((n) => n + 1), delayMs);
-    const onVisibility = () => {
-      if (!document.hidden) setSwapTick((n) => n + 1);
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [effectiveTheme.nextSwapAtMs, swapTick]);
 
   const handleIntroComplete = useCallback(() => {
     setShowIntro(false);

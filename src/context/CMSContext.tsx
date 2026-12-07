@@ -323,9 +323,9 @@ export const CMSProvider = ({ children }: { children: ReactNode }) => {
         const cacheBuster = Date.now(); 
 
         const [portRes, projRes, blogRes] = await Promise.all([
-          fetch(`${RAW_BASE}/portfolio.yaml?t=${cacheBuster}`),
-          fetch(`${RAW_BASE}/projects.yaml?t=${cacheBuster}`),
-          fetch(`${RAW_BASE}/blog.yaml?t=${cacheBuster}`)
+          fetch(`${RAW_BASE}/portfolio.yaml?t=${cacheBuster}`, { cache: "no-store" }),
+          fetch(`${RAW_BASE}/projects.yaml?t=${cacheBuster}`, { cache: "no-store" }),
+          fetch(`${RAW_BASE}/blog.yaml?t=${cacheBuster}`, { cache: "no-store" })
         ]);
 
         if (!portRes.ok || !projRes.ok || !blogRes.ok) {
@@ -375,9 +375,20 @@ export const CMSProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [isLocalEnvironment]);
 
-  // Initial Sync
+  // Initial Sync + throttled sync when tab wakes up on live site
   useEffect(() => {
     refreshData();
+    let lastRefreshAt = Date.now();
+    const handleVisibilityRefresh = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (Date.now() - lastRefreshAt < 60_000) return;
+      lastRefreshAt = Date.now();
+      refreshData();
+    };
+    document.addEventListener("visibilitychange", handleVisibilityRefresh);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityRefresh);
+    };
   }, [refreshData]);
 
   const updatePreviewSection = useCallback((section: string, data: any) => {

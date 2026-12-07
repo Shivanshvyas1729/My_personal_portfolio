@@ -11,11 +11,11 @@ import Footer from "@/components/portfolio/Footer";
 import SEO from "@/components/portfolio/SEO";
 import EffectsStage from "@/components/effects/EffectsStage";
 import { useCMSData } from "@/context/CMSContext";
-import { resolveEffectiveThemeSettings } from "@/data/portfolioData";
+import { useEffectiveTheme } from "@/hooks/useEffectiveTheme";
 
 const Index = () => {
   const settings = useCMSData((d) => d.settings);
-  const effectiveTheme = resolveEffectiveThemeSettings(settings);
+  const effectiveTheme = useEffectiveTheme(settings);
 
   return (
     <div className="min-h-dvh bg-background w-full overflow-x-clip flex flex-col relative">

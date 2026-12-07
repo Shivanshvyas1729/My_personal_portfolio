@@ -394,6 +394,41 @@ export function normalizeThemePreset(raw?: string | null): ThemePreset {
   return 'editorial';
 }
 
+export function formatAutoSwapCountdown(remainingMs: number | null): string {
+  if (remainingMs === null || !Number.isFinite(remainingMs)) return '--';
+  if (remainingMs <= 0) return 'Swapping now...';
+
+  const totalSeconds = Math.max(0, Math.floor(remainingMs / 1000));
+  const days = Math.floor(totalSeconds / 86_400);
+  const hours = Math.floor((totalSeconds % 86_400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (days > 0) {
+    return `${days}d ${hours}h ${pad(minutes)}m ${pad(seconds)}s`;
+  }
+  if (hours > 0) {
+    return `${hours}h ${pad(minutes)}m ${pad(seconds)}s`;
+  }
+  return `${minutes}m ${pad(seconds)}s`;
+}
+
+export function formatAutoSwapDateTime(timestampMs: number | null): string {
+  if (timestampMs === null || !Number.isFinite(timestampMs)) return '--';
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(timestampMs));
+  } catch {
+    return new Date(timestampMs).toLocaleString();
+  }
+}
+
 export function resolveEffectiveThemeSettings(
   settings?: Partial<Settings> | null,
   nowMs: number = Date.now(),
@@ -403,7 +438,11 @@ export function resolveEffectiveThemeSettings(
   nextPreset: ThemePreset;
   isAutoSwapped: boolean;
   intervalDays: number;
+  lastSwapAtMs: number | null;
   nextSwapAtMs: number | null;
+  remainingMs: number | null;
+  elapsedPeriods: number;
+  cycleProgressPercent: number;
   accentColor: string;
   fontFamily: string;
 } {
@@ -420,14 +459,19 @@ export function resolveEffectiveThemeSettings(
       (Math.max(0, THEME_PRESET_ORDER.indexOf(basePreset)) + 1) %
         THEME_PRESET_ORDER.length
     ];
+  let lastSwapAtMs: number | null = null;
   let nextSwapAtMs: number | null = null;
+  let remainingMs: number | null = null;
+  let elapsedPeriods = 0;
+  let cycleProgressPercent = 0;
 
   if (autoSwapEnabled) {
     const periodMs = intervalDays * MS_PER_DAY;
     const rawAnchor = settings?.themeAutoSwapAnchor?.trim();
     const parsedAnchor = rawAnchor ? Date.parse(rawAnchor) : Number.NaN;
     const hasAnchor = Number.isFinite(parsedAnchor) && parsedAnchor > 0;
-    const elapsedPeriods = hasAnchor
+    const anchorOrigin = hasAnchor ? parsedAnchor : 0;
+    elapsedPeriods = hasAnchor
       ? Math.max(0, Math.floor((nowMs - parsedAnchor) / periodMs))
       : Math.max(0, Math.floor(nowMs / periodMs));
 
@@ -437,7 +481,11 @@ export function resolveEffectiveThemeSettings(
 
     activePreset = THEME_PRESET_ORDER[activeIdx];
     nextPreset = THEME_PRESET_ORDER[nextIdx];
-    nextSwapAtMs = (hasAnchor ? parsedAnchor : 0) + (elapsedPeriods + 1) * periodMs;
+    lastSwapAtMs = anchorOrigin + elapsedPeriods * periodMs;
+    nextSwapAtMs = anchorOrigin + (elapsedPeriods + 1) * periodMs;
+    remainingMs = Math.max(0, nextSwapAtMs - nowMs);
+    const elapsedInCycle = Math.max(0, Math.min(periodMs, nowMs - lastSwapAtMs));
+    cycleProgressPercent = Math.round((elapsedInCycle / periodMs) * 100);
   }
 
   const isAutoSwapped = activePreset !== basePreset;
@@ -461,7 +509,11 @@ export function resolveEffectiveThemeSettings(
     nextPreset,
     isAutoSwapped,
     intervalDays,
+    lastSwapAtMs,
     nextSwapAtMs,
+    remainingMs,
+    elapsedPeriods,
+    cycleProgressPercent,
     accentColor,
     fontFamily,
   };

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { portfolioData as initialData, hasContent, resolveEffectiveThemeSettings } from "@/data/portfolioData";
+import { portfolioData as initialData, hasContent } from "@/data/portfolioData";
+import { useEffectiveTheme } from "@/hooks/useEffectiveTheme";
 import { useCMSData } from "@/context/CMSContext";
 import { usePrefersReducedMotion } from "@/components/effects/effectUtils";
 import { cn } from "@/lib/utils";
@@ -11,7 +12,7 @@ const About = () => {
   const statementText = about?.description || initialData.about.description;
 
   const aboutLayout = settings?.aboutLayout || "editorial";
-  const isHandDrawn = resolveEffectiveThemeSettings(settings).preset === "hand-drawn";
+  const isHandDrawn = useEffectiveTheme(settings).preset === "hand-drawn";
   const prefersReducedMotion = usePrefersReducedMotion();
   const [manifestoRevealed, setManifestoRevealed] = useState(prefersReducedMotion);
   const [showAllCerts, setShowAllCerts] = useState(false);

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { portfolioData as initialData, resolveEffectiveThemeSettings } from "@/data/portfolioData";
+import { portfolioData as initialData } from "@/data/portfolioData";
+import { useEffectiveTheme } from "@/hooks/useEffectiveTheme";
 import { useCMSData } from "@/context/CMSContext";
 import { ArrowRight, MapPin } from "lucide-react";
 import defaultProfileImg from "@/assets/profile-placeholder.jpg";
@@ -17,7 +18,7 @@ const Hero = () => {
 
   const heroLayout = settings?.heroLayout || "editorial";
   const heroBackgroundEffect = settings?.heroBackgroundEffect || "none";
-  const effectiveTheme = resolveEffectiveThemeSettings(settings);
+  const effectiveTheme = useEffectiveTheme(settings);
   const isHandDrawn = effectiveTheme.preset === "hand-drawn";
 
   const sectionRef = useRef<HTMLElement | null>(null);

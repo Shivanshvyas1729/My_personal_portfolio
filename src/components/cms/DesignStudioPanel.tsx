@@ -1,12 +1,14 @@
 import React, { useId, useRef, useState } from 'react';
-import { AlertTriangle, ChevronDown, Loader2, Palette, RefreshCw, RotateCcw, Upload } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Clock, Loader2, Palette, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useCloudinary } from '@/hooks/useCloudinary';
+import { useEffectiveTheme } from '@/hooks/useEffectiveTheme';
 import {
   DESIGN_STUDIO_DEFAULTS,
   THEME_PRESET_DEFAULTS,
-  resolveEffectiveThemeSettings,
+  formatAutoSwapCountdown,
+  formatAutoSwapDateTime,
   type AboutLayout,
   type CursorEffect,
   type HeroBackgroundEffect,
@@ -229,8 +231,10 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
   const intensityHintId = useId();
   const autoSwapDaysId = useId();
 
-  const effectiveTheme = resolveEffectiveThemeSettings(settings);
   const autoSwapEnabled = Boolean(settings.themeAutoSwapEnabled);
+  const effectiveTheme = useEffectiveTheme(settings, {
+    liveCountdown: isOpen && autoSwapEnabled,
+  });
   const autoSwapDays = effectiveTheme.intervalDays;
   const activeAutoPresetMeta =
     THEME_PRESETS.find((preset) => preset.id === effectiveTheme.preset) ??
@@ -323,9 +327,26 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
     const safeDays = Number.isFinite(rawDays)
       ? Math.max(1, Math.min(365, Math.round(rawDays)))
       : 7;
+    const hasAnchor = Boolean(String(settings.themeAutoSwapAnchor || '').trim());
     onUpdate({
       ...settings,
       themeAutoSwapDays: safeDays,
+      ...(autoSwapEnabled && !hasAnchor
+        ? { themeAutoSwapAnchor: new Date().toISOString() }
+        : {}),
+    });
+  };
+
+  const handleResetSwapTimer = () => {
+    const currentPreset = effectiveTheme.preset;
+    const presetDefaults = THEME_PRESET_DEFAULTS[currentPreset];
+    onUpdate({
+      ...settings,
+      themePreset: currentPreset,
+      themePrimaryColor: presetDefaults.accentColor,
+      themeAccentColor: presetDefaults.accentColor,
+      themeFontFamily: presetDefaults.fontFamily,
+      themeAutoSwapAnchor: new Date().toISOString(),
     });
   };
 
@@ -357,8 +378,13 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
             Design Studio
           </h3>
           <span className="px-2 py-0.5 text-[10px] font-mono font-medium rounded bg-primary/10 text-primary border border-primary/20 shrink-0 whitespace-nowrap">
-            {activePresetMeta.badge}
+            {autoSwapEnabled ? activeAutoPresetMeta.badge : activePresetMeta.badge}
           </span>
+          {autoSwapEnabled && (
+            <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0 whitespace-nowrap">
+              Auto {autoSwapDays}d
+            </span>
+          )}
         </div>
         <ChevronDown
           size={15}
@@ -380,6 +406,8 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {THEME_PRESETS.map((preset) => {
                 const isSelected = themePreset === preset.id;
+                const isLiveAuto =
+                  autoSwapEnabled && effectiveTheme.isAutoSwapped && effectiveTheme.preset === preset.id;
                 return (
                   <button
                     key={preset.id}
@@ -390,14 +418,23 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
                       'p-3 rounded-lg border text-left transition-colors duration-150 space-y-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       isSelected
                         ? 'border-primary bg-primary/10 text-foreground'
+                        : isLiveAuto
+                        ? 'border-emerald-500/60 bg-emerald-500/5 text-foreground'
                         : 'border-border bg-background text-muted-foreground hover:text-foreground hover:border-foreground/30',
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="text-xs font-semibold text-foreground block truncate">
-                          {preset.title}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-semibold text-foreground block truncate">
+                            {preset.title}
+                          </span>
+                          {isLiveAuto && (
+                            <span className="px-1.5 py-0.2 text-[9px] font-mono uppercase tracking-wider rounded bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 shrink-0">
+                              Live
+                            </span>
+                          )}
+                        </div>
                         <span className="text-[10px] font-mono text-primary">
                           {preset.badge}
                         </span>
@@ -437,7 +474,8 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-pretty text-muted-foreground mt-0.5">
-                    Rotates automatically across Clean Craft, Hand-Drawn, Print Editorial, and Observatory after the set days.
+                    Rotates automatically across all 9 Design Studio themes every {autoSwapDays}{' '}
+                    {autoSwapDays === 1 ? 'day' : 'days'} — live for all visitors without rebuilding.
                   </p>
                 </div>
 
@@ -495,26 +533,77 @@ export const DesignStudioPanel: React.FC<DesignStudioPanelProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleSwapNextThemeNow}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-background text-[11px] font-mono text-foreground hover:border-primary/60 hover:text-primary transition-colors shrink-0"
-                >
-                  <RefreshCw size={11} aria-hidden="true" />
-                  Next Theme Now
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  {autoSwapEnabled && (
+                    <button
+                      type="button"
+                      onClick={handleResetSwapTimer}
+                      title="Restart the full interval countdown from right now without skipping themes"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-background text-[11px] font-mono text-muted-foreground hover:border-primary/60 hover:text-foreground transition-colors shrink-0"
+                    >
+                      <Clock size={11} aria-hidden="true" />
+                      Reset Timer
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSwapNextThemeNow}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-background text-[11px] font-mono text-foreground hover:border-primary/60 hover:text-primary transition-colors shrink-0"
+                  >
+                    <RefreshCw size={11} aria-hidden="true" />
+                    Next Theme Now
+                  </button>
+                </div>
               </div>
 
               {autoSwapEnabled && (
-                <div className="text-[11px] font-mono text-muted-foreground flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    Active: <strong className="text-foreground">{activeAutoPresetMeta.badge}</strong> &rarr; Next: <strong className="text-primary">{nextAutoPresetMeta.badge}</strong>
-                  </span>
-                  {effectiveTheme.nextSwapAtMs && (
-                    <span className="tabular-nums">
-                      Next swap: {new Date(effectiveTheme.nextSwapAtMs).toLocaleDateString()}
+                <div className="pt-2 border-t border-border/60 space-y-2">
+                  <div className="text-[11px] font-mono text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      Live Now: <strong className="text-foreground">{activeAutoPresetMeta.badge}</strong>
+                      {effectiveTheme.isAutoSwapped && (
+                        <span className="text-[10px] text-muted-foreground/80">
+                          {' '}
+                          (Base: {activePresetMeta.badge})
+                        </span>
+                      )}{' '}
+                      &rarr; Next: <strong className="text-primary">{nextAutoPresetMeta.badge}</strong>
                     </span>
-                  )}
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-semibold tabular-nums">
+                      <Clock size={11} aria-hidden="true" />
+                      Remaining: {formatAutoSwapCountdown(effectiveTheme.remainingMs)}
+                    </span>
+                  </div>
+
+                  {/* Cycle progress bar */}
+                  <div
+                    className="h-1.5 w-full rounded-full bg-background/80 border border-border/60 overflow-hidden"
+                    role="progressbar"
+                    aria-label="Theme swap cycle progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={effectiveTheme.cycleProgressPercent}
+                  >
+                    <div
+                      className="h-full bg-primary transition-all duration-300"
+                      style={{ width: `${effectiveTheme.cycleProgressPercent}%` }}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-mono tabular-nums">
+                    <div className="px-2.5 py-1.5 rounded bg-background/60 border border-border/50 flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground">Started / Last Swap</span>
+                      <span className="text-foreground font-medium truncate">
+                        {formatAutoSwapDateTime(effectiveTheme.lastSwapAtMs)}
+                      </span>
+                    </div>
+                    <div className="px-2.5 py-1.5 rounded bg-background/60 border border-border/50 flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground">Next Exact Swap</span>
+                      <span className="text-primary font-medium truncate">
+                        {formatAutoSwapDateTime(effectiveTheme.nextSwapAtMs)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

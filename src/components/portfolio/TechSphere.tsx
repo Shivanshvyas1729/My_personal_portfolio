@@ -4,8 +4,8 @@ import { Text, OrbitControls, Billboard } from "@react-three/drei";
 import { useNavigate } from "react-router-dom";
 import {
   portfolioData as initialData,
-  resolveEffectiveThemeSettings,
 } from "@/data/portfolioData";
+import { useEffectiveTheme } from "@/hooks/useEffectiveTheme";
 import { useCMSData } from "@/context/CMSContext";
 import * as THREE from "three";
 import { useTheme } from "@/hooks/useTheme";
@@ -91,7 +91,7 @@ const useThreeThemeColors = () => {
   const { theme } = useTheme();
   const settings = useCMSData((d) => d.settings);
   const techStack = useCMSData((d) => d.techStack);
-  const effective = resolveEffectiveThemeSettings(settings);
+  const effective = useEffectiveTheme(settings);
 
   const [colors, setColors] = useState({
     primary: effective.accentColor || "#10b981",

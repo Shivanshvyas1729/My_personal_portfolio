@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   portfolioData as basePortfolioData,
   resolveEffectiveThemeSettings,
+  formatAutoSwapCountdown,
+  formatAutoSwapDateTime,
   THEME_PRESET_DEFAULTS,
   type PortfolioData,
   type Settings,
@@ -712,13 +714,54 @@ describe("Design Studio Portfolio Layouts & Components", () => {
       const day63 = resolveEffectiveThemeSettings(baseSettings, anchorMs + 63 * dayMs);
       expect(day63.preset).toBe("editorial");
 
-      // Custom 3-day interval rotates on day 3
+      // Custom 3-day interval rotates on day 3 and exposes exact timing fields
       const custom3d = resolveEffectiveThemeSettings(
         { ...baseSettings, themeAutoSwapDays: 3 },
-        anchorMs + 3 * dayMs
+        anchorMs + 3 * dayMs + 3_600_000
       );
       expect(custom3d.preset).toBe("hand-drawn");
       expect(custom3d.intervalDays).toBe(3);
+      expect(custom3d.elapsedPeriods).toBe(1);
+      expect(custom3d.lastSwapAtMs).toBe(anchorMs + 3 * dayMs);
+      expect(custom3d.nextSwapAtMs).toBe(anchorMs + 6 * dayMs);
+      expect(custom3d.remainingMs).toBe(3 * dayMs - 3_600_000);
+      expect(formatAutoSwapCountdown(custom3d.remainingMs)).toBe("2d 23h 00m 00s");
+      expect(formatAutoSwapCountdown(45 * 60_000 + 9_000)).toBe("45m 09s");
+      expect(formatAutoSwapDateTime(custom3d.nextSwapAtMs)).not.toBe("--");
+    });
+
+    it("renders exact swap timestamps, remaining countdown, and Reset Timer inside DesignStudioPanel", () => {
+      const twoHoursMs = 2 * 3_600_000;
+      const anchorIso = new Date(Date.now() - twoHoursMs).toISOString();
+      const onUpdate = vi.fn();
+
+      render(
+        <DesignStudioPanel
+          settings={{
+            themePreset: "hand-drawn",
+            themeAutoSwapEnabled: true,
+            themeAutoSwapDays: 1,
+            themeAutoSwapAnchor: anchorIso,
+          }}
+          onUpdate={onUpdate}
+          onResetDesignDefaults={vi.fn()}
+        />
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /Design Studio/i }));
+
+      expect(screen.getByText(/Started \/ Last Swap/i)).toBeInTheDocument();
+      expect(screen.getByText(/Next Exact Swap/i)).toBeInTheDocument();
+      expect(screen.getByText(/Remaining:\s*(21h|22h)/i)).toBeInTheDocument();
+      expect(screen.getByRole("progressbar", { name: /Theme swap cycle progress/i })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /Reset Timer/i }));
+      expect(onUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          themePreset: "hand-drawn",
+          themeAutoSwapAnchor: expect.any(String),
+        })
+      );
     });
 
     it("renders Auto-Swap toggle, 7-day default interval editor, and preset default sync inside DesignStudioPanel", () => {
