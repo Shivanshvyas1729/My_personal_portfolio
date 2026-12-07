@@ -41,10 +41,10 @@ settings:
   textTransitionSpeed: "0.8s"
   textAnimationSpeed: "4s"
   textGlowIntensity: 1.3
-  themePrimaryColor: "#E4A4BD"
+  themePrimaryColor: "#FF4D4D"
   themeBackgroundColor: "#0B0C0E"
-  themeAccentColor: "#E4A4BD"
-  themeFontFamily: "League Spartan"
+  themeAccentColor: "#FF4D4D"
+  themeFontFamily: "Kalam"
   customCursorEnabled: false
   edgeLightsEnabled: false
   smoothScrollEnabled: true
@@ -84,10 +84,10 @@ settings:
     - "#FFFFFF"
 
   # Design Studio & Visual Presets
-  themePreset: "super-editorial"
+  themePreset: "hand-drawn"
   themeAutoSwapEnabled: true
   themeAutoSwapDays: 1
-  themeAutoSwapAnchor: "2026-12-06T09:46:07.396Z"
+  themeAutoSwapAnchor: "2026-12-07T19:10:20.168Z"
   heroLayout: "blob-reveal"
   heroBackgroundEffect: "liquid-ether"
   heroSecondaryImage: "https://res.cloudinary.com/dnw73uesc/image/upload/v1796551654/20250908_155932._x19dxm.jpg"
