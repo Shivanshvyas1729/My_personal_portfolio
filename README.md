@@ -465,6 +465,21 @@ Shivansh vyas
 - Under EmailJS **Account → Security**, enable API requests and whitelist your production domain if desired.
 - Replace `"Shivansh Vyas"` in the templates with your own name if you forked the portfolio.
 
+### 7. Troubleshooting: `Gmail_API: Invalid grant` (`412` Error)
+
+On the EmailJS free tier (or after a few months / Google password or permission changes), the connected Gmail OAuth grant can expire and cause `/api/contact` (and the CRM Audit Log) to show:
+
+```text
+Contact send failed (412): Gmail_API: Invalid grant. Please reconnect your Gmail account
+```
+
+**How to fix it:**
+1. **Open EmailJS:** Log in to your [EmailJS Dashboard](https://dashboard.emailjs.com/admin) and go to **Email Services**.
+2. **Select Gmail:** Click on your connected Gmail service to open its settings.
+3. **Reconnect Account:** Click **Disconnect** (if currently linked), then click **Connect Account** and sign back in with your Google account.
+4. **Grant Send Permissions:** On the Google permissions popup screen, make sure to check the box for **"Send email on your behalf"**.
+5. **Save and Test:** Click **Update Service** (or **Create Service**), and trigger a test email from your app's contact form to confirm the `412` error is gone.
+
 ---
 
 ## ✨ Advanced Features
