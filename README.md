@@ -4,6 +4,13 @@ A production-grade **React + Vite portfolio** backed by a **Unified Matrix CMS**
 
 ---
 
+## ⚡ Quick Essentials (`Ctrl + L` & `npm run setup`)
+
+- **🔐 Open Live CRM Matrix (`Ctrl + L` / `/admin`):** Press **`Ctrl + L`** (Windows/Linux) or **`Cmd + L`** (macOS) anywhere on the site — or navigate directly to **`/admin`** (ideal on mobile) — to open the hidden Admin Login dialog and unlock full live editing of Portfolio sections, Projects, Blogs, Resumes RAG indexing, Design Studio themes/animations, and Audit Logs without leaving the page.
+- **⚙️ One-Command Environment Setup (`npm run setup`):** Run `npm run setup` to generate and update `.env` interactively (press **Enter** on any prompt for default settings — it auto-detects `GITHUB_OWNER`, `GITHUB_REPO`, and `GITHUB_BRANCH` from your cloned `git remote`, auto-saves `CMS_MODE=local`, `ADMIN_USERNAME=admin`, and `AUTH_SECRET`, and `scrypt`-hashes your admin password). Quick commands: `npm run setup -- list`, `npm run setup -- set password "YourPassword"`, `npm run setup -- github`, `npm run setup -- email`, `npm run setup -- cloudinary`.
+
+---
+
 ## 🤖 One-Shot Setup Prompt for Coding Agents (Antigravity / Cursor / Claude / Codex)
 
 > [!TIP]
@@ -548,21 +555,53 @@ The drag-and-drop media framework inside the dashboard uses a seamless, zero-bac
 
 ---
 
-## 🎨 Aesthetic & Interaction Control
+## 🎨 Design Studio, Theme Presets & Animation System
 
-The entire visual feel of the portfolio is managed via `src/data/portfolio.yaml` (Global Settings section).
+Every visual preset, section layout, WebGL shader, cursor trail, and intro animation can be switched live inside **CRM Matrix (`Ctrl + L` / `/admin`) → Settings → Design Studio** or configured via `src/data/portfolio.yaml` (`settings`):
 
-### Text Hover Interaction
-- `textHoverColors`: List of colors for hover state (supports animated gradients).
-- `textTransitionSpeed`: Global enter/exit transition timing.
-- `textAnimationSpeed`: Cycle speed for multi-color gradients.
-- `textGlowIntensity`: Strength of the neon glow on hover.
+### 1. Nine Theme Presets & Live Auto-Swap Rotation
+Switch manually or enable **Auto-Swap All Themes** (`themeAutoSwapEnabled`, `themeAutoSwapDays`, `themeAutoSwapAnchor`) to automatically rotate the live website across all **9 themes** without rebuilding (`1`–`365` days; quick presets `1d`, `3d`, `7d`, `14d`, `30d`), with live 1-second remaining countdown, `Started / Last Swap` and `Next Exact Swap` timestamps, cycle progress bar, **Reset Timer**, and **Next Theme Now**:
 
-### Edge Rope Lights
-- `ropeLightColors`: Primary colors for the viewport frame lights.
-- `ropeLightSpeed`: Speed of the light flow animation.
-- `ropeLightThickness`: Thickness of the light strip.
-- `ropeLightGlowIntensity`: Atmosphere glow intensity.
+| Preset ID | Name | Palette & Signature Style | Typography |
+|---|---|---|---|
+| `editorial` | **Clean Craft** | Balanced neutral ink (`#0B0C0E` / `#FBFBF9`) + Emerald (`#10B981`) | `Plus Jakarta Sans · Inter` |
+| `hand-drawn` | **Hand-Drawn Sketchbook** | Warm dotted paper (`#FDFBF7`), Marker Red (`#FF4D4D`), wobbly hand-inked borders & subtle hover tilt | `Kalam · Patrick Hand` |
+| `print-editorial` | **Warm Print Editorial** | Bone (`#E7E2D8`) / Espresso (`#241A12`) + Crimson (`#EF463C`) 0px Swiss grid | `Anton · Martian Mono` |
+| `observatory` | **Observatory & Sand** | Deep Navy (`#0B2030`) / Warm Sand (`#EFDFC5`) + Coral (`#C64A32`) | `Archivo · IBM Plex Mono` |
+| `kilnwave` | **Kilnwave Void** | Near-black (`#0A0A0A`), 0px hairlines & Indigo (`#6366F1`) | `Inter 300 · JetBrains Mono` |
+| `neobrutal` | **Neo-Brutalist Yellow** | Yellow (`#FFE17C`), Sage (`#B7C6C2`), 2px ink borders & hard press shadows | `Space Grotesk` |
+| `softly` | **Softly Analog Wellness** | Alabaster (`#FDFCF8`), Sage & Peach Coral (`#FFB7B2`) rounded pills | `Outfit · Reenie Beanie` |
+| `obsidian-lime` | **Obsidian & Lime Glass** | Obsidian (`#0C0C0C`) grid canvas, 16px glass blur & Neon Lime (`#CCFF00`) | `Space Grotesk · JetBrains Mono` |
+| `super-editorial` | **Luxury Geometric Press** | Ivory (`#FDF8F3`), Charcoal (`#262626`), Dusty Rose (`#E4A4BD`), desktop hover color reveal (always color on mobile) | `League Spartan` |
+
+### 2. Intro Curtain Greeting (`IntroTransition`)
+* Plays once per session before sliding upward cleanly to reveal the Hero (`introEnabled`, `introDuration` `1.2s–2.4s`).
+* Supports customizable greeting (`introPrimaryText`, `introSubtitle`, `introTagline`) and schema styles (`namaste`, `pulse`, `academic`, `terminal`, `minimal`, `creative`), with a **Play Preview** button inside CRM Matrix and automatic `prefers-reduced-motion` simplification.
+
+### 3. Section Layout & Interactive Motion Modes
+* **Hero Layout (`heroLayout`):**
+  * `editorial` — Type-first asymmetric split
+  * `blob-reveal` — Organic cubic-Bezier cursor-masked dual-portrait reveal (`BlobPortraitHero`, customizable `heroSecondaryImage`)
+  * `poster-parallax` — Framed scroll-depth portrait poster
+* **Projects Showcase (`projectsLayout`):**
+  * `grid` — Structured 2-column showcase
+  * `stacking-cards` — Sticky layered card deck on desktop
+  * `horizontal-rail` — Lateral scroll strip
+* **About Section (`aboutLayout`):**
+  * `editorial` — Split narrative & proof points
+  * `clip-manifesto` — Scroll-triggered clip-path statement reveal
+* **Experience & Education Timeline (`timelineLayout`):**
+  * `rows` — Chronological ledger rows
+  * `dock-magnifier` — macOS-style interactive magnifying dock (`DockTimeline`)
+  * `observatory-starfield` — Orbital milestone canvas (`PhyllotaxisStarCanvas`)
+* **3D Interactive Tech Sphere (`TechSphere`):** React Three Fiber / Three.js interactive sphere whose colors adapt live to the active Design Studio preset and dark/light surface.
+
+### 4. WebGL Shaders, Cursor FX & Micro-Interactions (`EffectsStage`)
+* **Hero Background FX (`heroBackgroundEffect`):** `none`, `liquid-ether` (fluid WebGL shader), `lightning` (plasma electric arc), `tubes` (3D neon splines), `contour` (2D wave isolines), or `kilnwave-ribbons` (additive sine shader bands).
+* **Cursor Trail (`cursorEffect`):** `none` (native cursor) or `ribbons` (trailing ink ribbon stroke).
+* **Film Grain & Intensity (`filmGrainEnabled`, `effectIntensity` `0.15–1.0`):** Subtle fractal noise film grain, global shader intensity slider, and Lenis smooth scrolling (`smoothScrollEnabled`), all guarded by error boundaries and `prefers-reduced-motion` safety.
+* **Text Hover Interaction:** `textHoverColors`, `textTransitionSpeed`, `textAnimationSpeed`, and `textGlowIntensity` for animated multi-color hover glows.
+* **Edge Rope Lights:** `ropeLightColors*`, `sharpLightColors*`, speed, thickness, and glow intensity for dark/light viewport frame lighting.
 
 ---
 
