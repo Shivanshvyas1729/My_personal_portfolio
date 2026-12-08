@@ -37,15 +37,13 @@ Set up this portfolio repository for me from scratch. Follow these steps strictl
    - Explain clearly to the user: **`GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`** (auto-detected from the cloned `git remote` URL, defaulting to `Shivanshvyas1729` / `My_personal_portfolio` / `main`), **`CMS_MODE=local`**, **`ADMIN_USERNAME=admin`**, and internal **`AUTH_SECRET`** are auto-saved automatically so the setup does NOT ask unchanging settings. Only provide the credentials you want to set (or press **Enter** / type `skip` for optional defaults):
      - A. AI Assistant (`/api/chat`): Only `AI_API_KEY` and `AI_MODEL` are required (`OPENAI_*` and `GROQ_*` are NOT needed). `AI_BASE_URL` is optional and auto-detected from key prefixes (`gsk_` = Groq from console.groq.com, `AIza` = Gemini from aistudio.google.com, `sk-or-` = OpenRouter, `sk-` = OpenAI, or custom endpoint). Ask for my API key and preferred model (suggest `llama-3.1-8b-instant` for Groq or `gemini-2.5-flash` for Gemini) and apply with `npm run setup -- set ai-key ...` and `npm run setup -- set ai-model ...`.
      - B. Admin Login (`/admin` & CRM Matrix): `ADMIN_USERNAME` (`admin`) and internal `AUTH_SECRET` are auto-saved automatically. Ask only for my chosen admin password (if I want to set or change it), then run `npm run setup -- set password <pass>` which hashes it properly with `scrypt:` into `ADMIN_PASSWORD_HASH` (plaintext `ADMIN_PASSWORD` is also supported only if `ADMIN_PASSWORD_HASH` is unset).
-     - C. GitHub Live CMS Sync (Optional locally; needed to save edits from the live deployed Vercel site): Keep `CMS_MODE=local` in `.env` by default. Walk me through creating a **Fine-grained Personal Access Token**:
-       1. GitHub -> click profile avatar -> **Settings**
-       2. Left sidebar bottom -> **Developer settings**
-       3. **Personal access tokens** -> **Fine-grained tokens** -> **Generate new token**
-       4. Set **Expiration** -> **No expiration**
-       5. Under **Repository access** -> **Only select repositories** -> select the forked portfolio repo
-       6. Under **Permissions** -> **Add permissions** -> **Contents** -> set **Access: Read and write** *(Metadata: Read-only is selected automatically)*
-       7. Click **Generate token**
-       8. **Save the token in Notepad / a safe note** right away so it can be pasted into `.env` (`GITHUB_TOKEN`) and Vercel Environment Variables, then apply with `npm run setup -- set github-token <token>` (or `npm run setup -- github`).
+     - C. GitHub Live CMS Sync (Optional locally; needed to save edits from the live deployed Vercel site): Keep `CMS_MODE=local` in `.env` by default. Whenever guiding me through creating a GitHub token (or if I ask how to create tokens), ALWAYS show me the 5 visual guide screenshots in `public/assets/github-token-guide/` alongside the steps (embed/render them directly in chat or inspect and display them using `![Step](public/assets/github-token-guide/<file>)` / file links):
+       1. GitHub -> click profile avatar -> **Settings** (`public/assets/github-token-guide/01-open-settings.png`)
+       2. Left sidebar bottom -> **Developer settings** (`public/assets/github-token-guide/02-developer-settings.png`)
+       3. **Personal access tokens** -> **Fine-grained tokens** -> **Generate new token** (`public/assets/github-token-guide/03-fine-grained-tokens.png`)
+       4. Set **Expiration** -> **No expiration**, then under **Repository access** -> **Only select repositories** -> select the forked portfolio repo (`public/assets/github-token-guide/04-expiration-and-repo-access.png`)
+       5. Under **Permissions** -> **Add permissions** -> **Contents** -> set **Access: Read and write** *(Metadata: Read-only is selected automatically)* -> click **Generate token** (`public/assets/github-token-guide/05-contents-permissions-generate.png`)
+       6. **Save the token in Notepad / a safe note** right away so it can be pasted into `.env` (`GITHUB_TOKEN`) and Vercel Environment Variables, then apply with `npm run setup -- set github-token <token>` (or `npm run setup -- github`).
      - D. EmailJS Contact Form (`/api/contact`, Optional): Explain where to get keys on `emailjs.com` (`Email Services` -> `EMAILJS_SERVICE_ID`, `Email Templates` using `{{name}}`, `{{email}}`, `{{time}}`, `{{message}}` + Auto-Reply tab -> `EMAILJS_TEMPLATE_ID`, `Account -> API Keys` Public Key -> `EMAIL_API_KEY` — see templates in README), and run `npm run setup -- email` if desired (if omitted, `/api/contact` cleanly returns HTTP `503`).
      - E. Cloudinary Media Uploads (Optional — direct image/resume uploads in CMS): Explain how to get keys on `cloudinary.com` (`Dashboard -> Programmable Media -> Cloud Name` -> `VITE_CLOUDINARY_CLOUD_NAME`; `Settings -> Upload -> Upload presets -> Add upload preset` with Signing Mode = `Unsigned` -> `VITE_CLOUDINARY_UPLOAD_PRESET`), and run `npm run setup -- cloudinary` if desired.
    - Run `npm run setup -- list` to verify masked configuration safely without printing raw secrets.
@@ -319,14 +317,27 @@ This project uses a scoped **Fine-grained Personal Access Token** so the CMS can
 ### Step-by-Step Guide (Fine-Grained Token)
 
 1. Open GitHub and click your profile picture (top-right) → **Settings**.
+
+   ![Step 1 — Open GitHub Settings](./public/assets/github-token-guide/01-open-settings.png)
+
 2. Scroll down the left sidebar and click **Developer settings** (bottom link).
+
+   ![Step 2 — Open Developer settings](./public/assets/github-token-guide/02-developer-settings.png)
+
 3. Expand **Personal access tokens** → select **Fine-grained tokens** → click **Generate new token**.
-4. Give your token a name (e.g., `My portfolio`) and set **Expiration** to **No expiration**.
-5. Under **Repository access**, select **Only select repositories** → pick **only** your portfolio repository (e.g., `YourUsername/My_personal_portfolio`).
-6. Under **Permissions** → **Repository permissions** → click **+ Add permissions** → choose **Contents** and set **Access: Read and write** *(GitHub automatically adds **Metadata: Read-only** as required)*.
-7. Click **Generate token**.
-8. **Copy the token immediately and save it in Notepad / a safe note** so you can paste it into `.env` and Vercel Environment Variables — GitHub will not display it again.
-9. **⚠️ SECURITY WARNING:** Never commit this token to GitHub. Keep it only in `.env` (gitignored) and your Vercel project secrets.
+
+   ![Step 3 — Select Fine-grained tokens](./public/assets/github-token-guide/03-fine-grained-tokens.png)
+
+4. Give your token a name (e.g., `My portfolio`), set **Expiration** to **No expiration**, and under **Repository access**, select **Only select repositories** → pick **only** your portfolio repository (e.g., `YourUsername/My_personal_portfolio`).
+
+   ![Step 4 — Set No expiration and Only select repositories](./public/assets/github-token-guide/04-expiration-and-repo-access.png)
+
+5. Under **Permissions** → **Repository permissions** → click **+ Add permissions** → choose **Contents** and set **Access: Read and write** *(GitHub automatically adds **Metadata: Read-only** as required)* → click **Generate token**.
+
+   ![Step 5 — Add Contents Read and write permission and Generate token](./public/assets/github-token-guide/05-contents-permissions-generate.png)
+
+6. **Copy the token immediately and save it in Notepad / a safe note** so you can paste it into `.env` and Vercel Environment Variables — GitHub will not display it again.
+7. **⚠️ SECURITY WARNING:** Never commit this token to GitHub. Keep it only in `.env` (gitignored) and your Vercel project secrets.
 
 ### Adding Token to Environment
 
