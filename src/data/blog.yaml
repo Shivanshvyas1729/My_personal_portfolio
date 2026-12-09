@@ -1,4 +1,52 @@
 blog:
+  - id: 23
+    title: "Understanding AWS IAM:"
+    content: |+
+      **IAM (Identity and Access Management)** controls who can access your cloud resources (like AWS) and what they are allowed to do. <mark>Users and roles are the identities, policies are the rulebooks, and permissions are the actual actions allowed or denied. [1, 2, 3] </mark>
+      ## IAM Users
+
+      * What they are: Individual identities created for a specific person or app.
+      * Credentials: Come with long-term credentials—a username/password for the console or access keys for APIs and scripts.
+      * How they start: With zero permissions until you attach policies (or put them in a group).
+      * Rule of thumb: Don't use the root user for everyday work, and group users (like "Developers" or "Admins") to manage access cleanly. [4, 5, 6, 7, 8] 
+
+      ## IAM Roles
+
+      * What they are: Identities meant to be assumed temporarily rather than tied to one person with a permanent password.
+      * Credentials: Issue short-lived, temporary credentials that expire automatically.
+      * When to use them: Great for cloud services (like an EC2 instance or Lambda function), cross-account access, or external identity providers. Check out [GeeksforGeeks on IAM Roles](https://www.geeksforgeeks.org/devops/iam-roles/) for a breakdown of role types like service and cross-account roles. [4, 5, 6, 7, 9] 
+
+      ## Policies
+
+      * What they are: JSON documents that act as the rulebook for access.
+      * What's inside: Statements with an Effect (Allow or Deny), Action (what you can do, like s3:ListBucket), and Resource (which item it applies to), often with optional conditions.
+      * Main types: Identity-based policies attach to users, groups, or roles, while resource-based policies attach directly to a resource (like an S3 bucket) or define who can assume a role (trust policies). [1, 2, 4, 7, 10, 11] 
+
+      ## Permissions
+
+      * What they are: The specific actions granted or blocked once IAM evaluates your policies.
+      * How they work: Access is denied by default. A matching Allow grants access, unless an explicit Deny overrides it.
+      * Best practice: Follow least privilege—only give the exact permissions needed to get the job done. [1, 2, 3, 10] 
+
+
+
+
+      **Think of IAM like a corporate office building with secure rooms:**
+      • **IAM User (The Employee)**: Priya gets a personal employee ID badge with her name on it. She uses it to enter the building every day.
+      • **IAM Policy (The Rulebook)**: A signed document from HR stating: "Badge holders in the Finance team can open the Payroll Room door, read files, and print them, but cannot delete anything."
+      • **IAM Permissions (The Actual Access)** : When Priya taps her badge on the Payroll Room door, the lock checks the rulebook and lets her in—her permission to enter is granted. If she tries the Server Room door, she is denied.
+      • **IAM Role (The Visitor / Contractor Pass)**: A temporary "IT Technician" lanyard hanging at the front desk. Instead of creating a permanent employee badge for a contractor or an automated cleaning robot, you let them borrow that lanyard for 2 hours. It grants temporary access to the Server Room and automatically expires when they return it.
+
+    category: AWS
+    type:
+      - Cloud
+    featured: false
+    draft: false
+    resources: []
+    date: 2026-12-09
+    excerpt: "AWS IAM Core Concepts: Users, Roles, Policies, and Permissions"
+    slug: understanding-aws-iam
+    readingTime: 1
   - id: 22
     title: WHY MongoDB Altas vector store is better from alone vector stores like chroma pinecone
     content: |
