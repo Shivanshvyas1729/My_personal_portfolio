@@ -1,4 +1,112 @@
 blog:
+  - id: 24
+    title: AWS Multi-Project & CLI Profile Guide (Windows)
+    content: |
+      # AWS Multi-Project & CLI Profile Guide (Windows)
+
+      A quick reference for managing multiple AWS accounts/projects safely on Windows without overwriting credentials or accidentally deploying to the wrong environment.
+
+      ---
+
+      ## 1. Setup & Manage Profiles
+
+      * **Create a new profile:**
+        ```cmd
+        aws configure --profile project-name
+        ```
+      * **List all saved profile names:**
+        ```cmd
+        aws configure list-profiles
+        ```
+      * **Check keys & region of a specific profile:**
+        ```cmd
+        aws configure list --profile project-name
+        ```
+      * **Open config/credentials files in Notepad (to rename or delete old profiles):**
+        ```cmd
+        notepad C:\Users\DELL\.aws\credentials
+        notepad C:\Users\DELL\.aws\config
+        ```
+
+      ---
+
+      ## 2. Switch & Use Profiles
+
+      * **Option A: Set profile for the entire terminal session (Recommended):**
+        ```cmd
+        set AWS_PROFILE=project-name
+        ```
+        > **PowerShell equivalent:** `$env:AWS_PROFILE="project-name"`
+
+      * **Option B: Run a single command with a specific profile:**
+        ```cmd
+        aws s3 ls --profile project-name
+        ```
+      * **Reset back to the `default` profile in your current session:**
+        ```cmd
+        set AWS_PROFILE=
+        ```
+
+      ---
+
+      ## 3. Verify Before Running Anything Important
+
+      * **Check which AWS Account & IAM User is currently active:**
+        ```cmd
+        aws sts get-caller-identity
+        ```
+      * **Check which profile name is currently active in your terminal:**
+        ```cmd
+        echo %AWS_PROFILE%
+        ```
+        > If it prints `%AWS_PROFILE%`, you are using the `default` profile.
+
+      ---
+      ## 4. Deleting an Old Profile
+
+      1. Open the credentials file and delete the `[old-project]` block and its two key lines:
+         ```cmd
+         notepad C:\Users\DELL\.aws\credentials
+         ```
+      2. Open the config file and delete the `[profile old-project]` block and its region/output lines:
+         ```cmd
+         notepad C:\Users\DELL\.aws\config
+         ```
+      3. Verify the profile is removed locally:
+         ```cmd
+         aws configure list-profiles
+         ```
+      4. Deactivate or delete the Access Key in the **AWS Console → IAM → Users → Security credentials**.
+      ---
+
+      ## 5. Using Profiles Inside Your Code
+
+      * **Python (`boto3`):**
+        ```python
+        import boto3
+
+        session = boto3.Session(profile_name="project-name")
+        s3 = session.client("s3")
+        ```
+
+      * **Node.js (AWS SDK v3):**
+        ```javascript
+        import { S3Client } from "@aws-sdk/client-s3";
+        import { fromIni } from "@aws-sdk/credential-providers";
+
+        const s3 = new S3Client({
+          credentials: fromIni({ profile: "project-name" }),
+        });
+        ```
+
+      ---
+    category: Notes
+    type: []
+    featured: false
+    draft: true
+    resources: []
+    date: 2026-12-09
+    slug: aws-multi-project-cli-profile-guide-windows
   - id: 23
     title: "Understanding AWS IAM:"
     content: |+
