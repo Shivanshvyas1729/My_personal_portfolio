@@ -103,7 +103,7 @@ blog:
     category: Notes
     type: []
     featured: false
-    draft: true
+    draft: false
     resources: []
     date: 2026-12-09
     slug: aws-multi-project-cli-profile-guide-windows
