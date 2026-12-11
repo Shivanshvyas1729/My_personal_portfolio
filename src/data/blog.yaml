@@ -1,4 +1,624 @@
 blog:
+  - id: 25
+    title: Python Database Connectivity & Management – Psycopg2, SQLAlchemy, Context Managers and FastAPI Integration
+    content: |-
+      # Python Database Connectivity – Complete Notes
+
+      ## 1. Introduction
+
+      A Python backend application needs to communicate with a database to perform operations such as:
+
+      - INSERT – Add records.
+      - SELECT – Retrieve records.
+      - UPDATE – Modify records.
+      - DELETE – Remove records.
+
+      There are multiple ways to interact with databases in Python.
+
+      ### Common approaches
+
+      | Approach | Description |
+      |---|---|
+      | Raw SQL | Write SQL queries manually using a database driver. |
+      | ORM | Interact with database tables using Python classes and objects. |
+      | Context Manager (`with`) | Manage database resources and transactions safely. |
+
+      Note: `with` is not a separate database connectivity method. It is a Python feature that works with database libraries.
+
+      ---
+
+      # 2. Approach 1: Raw SQL Using Psycopg2
+
+      Psycopg2 is a PostgreSQL database adapter for Python.
+
+      It allows Python applications to communicate directly with PostgreSQL using SQL queries.
+
+      ### Step 1: Establish a connection
+
+      ```python
+      import psycopg2
+
+      conn = psycopg2.connect(
+          host="localhost",
+          database="mydb",
+          user="postgres",
+          password="secret"
+      )
+      ```
+
+      `conn` represents the active database connection.
+
+      ### Step 2: Create a cursor
+
+      ```python
+      cur = conn.cursor()
+      ```
+
+      A cursor is an object used to execute SQL queries and retrieve query results.
+
+      ### Step 3: Execute SQL queries
+
+      ```python
+      cur.execute(
+          "SELECT * FROM users"
+      )
+      ```
+
+      The `execute()` method sends the SQL query to PostgreSQL.
+
+      ### Step 4: Retrieve results
+
+      ```python
+      result = cur.fetchall()
+      ```
+
+      Common fetching methods:
+
+      | Method | Description |
+      |---|---|
+      | `fetchone()` | Retrieves one row. |
+      | `fetchmany(n)` | Retrieves up to n rows. |
+      | `fetchall()` | Retrieves all remaining rows. |
+
+      ### Step 5: Commit changes
+
+      ```python
+      conn.commit()
+      ```
+
+      Commits the current transaction and saves its changes permanently.
+
+      ### Step 6: Close resources
+
+      ```python
+      cur.close()
+      conn.close()
+      ```
+
+      Releases the cursor and database connection.
+
+      ---
+
+      # 3. Understanding SQL Parameters
+
+      Consider this query:
+
+      ```python
+      cur.execute(
+          """
+          INSERT INTO users (username, password_hash)
+          VALUES (%s, %s)
+          """,
+          (username, password_hash)
+      )
+      ```
+
+      Here:
+
+      - `%s` represents a parameter placeholder.
+      - `username` supplies the first parameter.
+      - `password_hash` supplies the second parameter.
+
+      Psycopg2 safely binds these values to the SQL statement.
+
+      This helps prevent SQL injection.
+
+      Never construct SQL by directly concatenating untrusted user input.
+
+      ---
+
+      # 4. PostgreSQL RETURNING Clause
+
+      PostgreSQL provides `RETURNING` to retrieve values generated or modified by an INSERT, UPDATE, or DELETE operation.
+
+      Example:
+
+      ```python
+      cur.execute(
+          """
+          INSERT INTO users (username, password_hash)
+          VALUES (%s, %s)
+          RETURNING id
+          """,
+          (username, password_hash)
+      )
+
+      user_id = cur.fetchone()[0]
+      ```
+
+      If the database generates the ID automatically, `RETURNING id` retrieves the newly generated ID.
+
+      ---
+
+      # 5. Transaction Management
+
+      A transaction is a group of database operations treated as one logical unit.
+
+      Two important methods:
+
+      ### COMMIT
+
+      ```python
+      conn.commit()
+      ```
+
+      Confirms the transaction and saves its changes.
+
+      ### ROLLBACK
+
+      ```python
+      conn.rollback()
+      ```
+
+      Cancels the transaction's changes.
+
+      Example:
+
+      ```python
+      try:
+          cur.execute(
+              "INSERT INTO users (username) VALUES (%s)",
+              (username,)
+          )
+
+          conn.commit()
+
+      except Exception:
+          conn.rollback()
+          raise
+      ```
+
+      ### ACID properties
+
+      | Property | Meaning |
+      |---|---|
+      | Atomicity | All operations succeed or the transaction is rolled back. |
+      | Consistency | Database constraints and rules remain satisfied. |
+      | Isolation | Concurrent transactions are isolated according to the configured isolation level. |
+      | Durability | Committed changes persist. |
+
+      ---
+
+      # 6. Exception Handling in Database Operations
+
+      Example:
+
+      ```python
+      try:
+          cur.execute(
+              "INSERT INTO users (username) VALUES (%s)",
+              (username,)
+          )
+
+          conn.commit()
+
+      except psycopg2.errors.UniqueViolation:
+          conn.rollback()
+
+          raise HTTPException(
+              status_code=409,
+              detail="User already exists"
+          )
+
+      finally:
+          cur.close()
+          conn.close()
+      ```
+
+      Important concepts:
+
+      - `try`: Executes the database operation.
+      - `except`: Handles errors.
+      - `rollback()`: Cancels the failed transaction.
+      - `finally`: Executes cleanup regardless of success or failure.
+      - `close()`: Releases database resources.
+
+      A UNIQUE constraint in PostgreSQL prevents duplicate values in the constrained column.
+
+      ---
+
+      # 7. Approach 2: ORM Using SQLAlchemy
+
+      ORM stands for Object Relational Mapping.
+
+      It allows developers to interact with database tables through Python classes and objects instead of manually writing SQL for every operation.
+
+      SQLAlchemy is a popular Python database toolkit and ORM.
+
+      ### Step 1: Define a model
+
+      ```python
+      from sqlalchemy import Column, Integer, String
+      from sqlalchemy.orm import declarative_base
+
+      Base = declarative_base()
+
+      class User(Base):
+          __tablename__ = "users"
+
+          id = Column(Integer, primary_key=True)
+          username = Column(String, unique=True)
+          password_hash = Column(String)
+      ```
+
+      Here:
+
+      - `User` represents a database model.
+      - `__tablename__` specifies the database table.
+      - `Column` defines a table column.
+      - `Integer` and `String` define column types.
+      - `primary_key=True` identifies the primary key.
+      - `unique=True` enforces uniqueness.
+
+      ### Step 2: Insert a record
+
+      ```python
+      db_user = User(
+          username=username,
+          password_hash=password_hash
+      )
+
+      db.add(db_user)
+      db.commit()
+      db.refresh(db_user)
+      ```
+
+      Explanation:
+
+      | Method | Purpose |
+      |---|---|
+      | `db.add()` | Adds an object to the session. |
+      | `db.commit()` | Commits the transaction. |
+      | `db.refresh()` | Reloads the object from the database. |
+
+      ### Step 3: Retrieve records
+
+      ```python
+      users = db.query(User).all()
+      ```
+
+      Retrieve one user:
+
+      ```python
+      user = db.query(User).filter(
+          User.username == username
+      ).first()
+      ```
+
+      ### Step 4: Update a record
+
+      ```python
+      user = db.query(User).filter(
+          User.id == user_id
+      ).first()
+
+      if user:
+          user.username = "new_username"
+          db.commit()
+      ```
+
+      ### Step 5: Delete a record
+
+      ```python
+      user = db.query(User).filter(
+          User.id == user_id
+      ).first()
+
+      if user:
+          db.delete(user)
+          db.commit()
+      ```
+
+      Note: `db.query()` is the traditional SQLAlchemy ORM query API. SQLAlchemy 2.x also supports the modern `select()` API.
+
+      ---
+
+      # 8. Raw SQL vs ORM
+
+      | Feature | Psycopg2 | SQLAlchemy ORM |
+      |---|---|---|
+      | Type | Database driver | Database toolkit and ORM |
+      | Query writing | Manual SQL | Python objects or SQL expressions |
+      | Database control | Direct SQL control | Higher-level abstraction |
+      | Learning | Requires SQL knowledge | Requires ORM knowledge |
+      | Database portability | More PostgreSQL-specific | Supports multiple databases |
+      | Relationships | Managed through SQL | ORM relationship support |
+      | Best suited for | Direct SQL operations | Structured applications with multiple models |
+
+      Important: SQLAlchemy can also execute raw SQL. It is not limited to ORM operations.
+
+      ---
+
+      # 9. Approach 3: Context Manager (`with`)
+
+      `with` is a Python feature used to manage resources safely.
+
+      It is based on the context manager protocol.
+
+      It is commonly used with:
+
+      - Database connections
+      - Database cursors
+      - File handling
+      - Network resources
+      - Locks
+
+      ### Without `with`
+
+      ```python
+      conn = get_connection()
+      cur = conn.cursor()
+
+      try:
+          cur.execute("SELECT * FROM users")
+          result = cur.fetchall()
+
+      finally:
+          cur.close()
+          conn.close()
+      ```
+
+      Here, you manually close the resources.
+
+      ### With `with` and Psycopg2
+
+      ```python
+      conn = get_connection()
+
+      try:
+          with conn:
+              with conn.cursor() as cur:
+
+                  cur.execute(
+                      "SELECT * FROM users"
+                  )
+
+                  result = cur.fetchall()
+
+      finally:
+          conn.close()
+      ```
+
+      Important distinction:
+
+      - `with conn`: Manages the transaction.
+      - `with conn.cursor()`: Automatically closes the cursor.
+      - `conn.close()`: Still needed to close the connection.
+
+      Psycopg2's connection context manager commits on successful exit and rolls back on an exception. It does not close the connection.
+
+      ### With SQLAlchemy
+
+      ```python
+      with SessionLocal.begin() as db:
+
+          user = User(
+              username="shivansh",
+              password_hash="hashed_password"
+          )
+
+          db.add(user)
+      ```
+
+      This provides:
+
+      - Transaction management.
+      - Automatic commit on successful completion.
+      - Rollback if an exception occurs.
+      - Session closure when the context exits.
+
+      ---
+
+      # 10. Database Integration with FastAPI
+
+      FastAPI provides dependency injection through `Depends()`.
+
+      This makes it possible to provide database connections or sessions to API endpoints.
+
+      ### Psycopg2 with FastAPI
+
+      ```python
+      def get_db():
+
+          conn = get_db_connection()
+
+          try:
+              yield conn
+
+          finally:
+              conn.close()
+      ```
+
+      Use it in an endpoint:
+
+      ```python
+      @app.get("/users")
+      def get_users(conn = Depends(get_db)):
+
+          with conn.cursor() as cur:
+
+              cur.execute(
+                  "SELECT * FROM users"
+              )
+
+              return cur.fetchall()
+      ```
+
+      Here:
+
+      1. FastAPI executes `get_db()`.
+      2. `get_db()` creates a connection.
+      3. `yield` provides the connection to the endpoint.
+      4. The endpoint performs database operations.
+      5. FastAPI resumes the dependency and executes its cleanup code.
+
+      ### SQLAlchemy with FastAPI
+
+      ```python
+      def get_db():
+
+          db = SessionLocal()
+
+          try:
+              yield db
+
+          finally:
+              db.close()
+      ```
+
+      Use it in an endpoint:
+
+      ```python
+      @app.get("/users")
+      def get_users(db: Session = Depends(get_db)):
+
+          return db.query(User).all()
+      ```
+
+      Here, FastAPI automatically injects the database session.
+
+      ---
+
+      # 11. Understanding Database Registration Flow
+
+      Consider a user registration operation.
+
+      ```python
+      password_hash = hash_password(password)
+
+      conn = _get_db_conn()
+      cur = conn.cursor()
+
+      try:
+          cur.execute(
+              """
+              INSERT INTO users (username, password_hash)
+              VALUES (%s, %s)
+              RETURNING id
+              """,
+              (username, password_hash)
+          )
+
+          user_id = cur.fetchone()[0]
+
+          conn.commit()
+
+      except psycopg2.errors.UniqueViolation:
+
+          conn.rollback()
+
+          raise HTTPException(
+              status_code=409,
+              detail="User already exists"
+          )
+
+      finally:
+          cur.close()
+          conn.close()
+      ```
+
+      Execution flow:
+
+      1. Receive username and password.
+      2. Hash the password.
+      3. Establish database connection.
+      4. Create cursor.
+      5. Execute INSERT query.
+      6. Retrieve generated user ID.
+      7. Commit the transaction.
+      8. Handle duplicate usernames through exception handling.
+      9. Close database resources.
+
+      Security principle: Never store plain-text passwords. Use a suitable password hashing algorithm such as Argon2id or bcrypt.
+
+      ---
+
+      # 12. Important Database Terminology
+
+      | Term | Meaning |
+      |---|---|
+      | Database | Organized collection of data. |
+      | Table | Structure that stores records. |
+      | Row | Individual record. |
+      | Column | Attribute of a record. |
+      | Primary Key | Uniquely identifies a row. |
+      | Foreign Key | Establishes a relationship between tables. |
+      | Cursor | Executes SQL and retrieves results. |
+      | Connection | Communication channel with the database. |
+      | Transaction | Logical unit of database operations. |
+      | Commit | Saves transaction changes. |
+      | Rollback | Cancels transaction changes. |
+      | ORM | Maps database tables to programming objects. |
+      | Context Manager | Manages resource lifecycle and cleanup. |
+      | Connection Pool | Reuses database connections efficiently. |
+
+      ---
+
+      # 13. Final Summary
+
+      Remember these distinctions:
+
+      **Psycopg2**
+      - A PostgreSQL database driver.
+      - You write SQL manually.
+      - Uses connections and cursors.
+
+      **SQLAlchemy**
+      - A database toolkit and ORM.
+      - Allows database operations through Python objects.
+      - Can also execute raw SQL.
+
+      **`with`**
+      - A Python context manager mechanism.
+      - Helps manage resources and transactions.
+      - Works with both Psycopg2 and SQLAlchemy.
+
+      **FastAPI `Depends()`**
+      - Injects database resources into API functions.
+      - Manages dependency setup and cleanup.
+      - Works with both database approaches.
+
+      ### Recommended learning order
+
+      1. Understand SQL fundamentals.
+      2. Learn database connections and cursors.
+      3. Learn CRUD operations using Psycopg2.
+      4. Understand transactions, commit and rollback.
+      5. Learn context managers.
+      6. Learn SQLAlchemy models and sessions.
+      7. Integrate database operations with FastAPI and `Depends()`.
+
+      **Core takeaway:** Database drivers communicate with the database, ORMs abstract database operations, context managers manage resources, and FastAPI dependencies provide those resources to API endpoints.
+    category: Databases
+    type:
+      - Mongodb
+    featured: false
+    draft: false
+    resources: []
+    date: 2026-12-11
+    slug: python-database-connectivity-management-psycopg2-sqlalchemy-context-managers-and-fastapi-integration
+    readingTime: 5
+    excerpt: A comprehensive guide for mongodb connection
   - id: 24
     title: AWS Multi-Project & CLI Profile Guide (Windows)
     content: |
