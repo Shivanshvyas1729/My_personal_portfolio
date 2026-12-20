@@ -1,4 +1,17 @@
 blog:
+  - id: 26
+    title: Git/Github Interview (Theory)
+    content: this will help you to quickly change the game
+    category: Git/Github
+    type: []
+    featured: false
+    draft: false
+    resources: []
+    date: 2026-12-20
+    link: https://chatgpt.com/s/t_6b27b7feb6108191b64bd9795ba904bd
+    linkText: Whole interview revision
+    slug: gitgithub-interview-theory
+    excerpt: check this out man
   - id: 25
     title: Python Database Connectivity & Management – Psycopg2, SQLAlchemy, Context Managers and FastAPI Integration
     content: |-
