@@ -89,7 +89,7 @@ settings:
   themeAutoSwapDays: 1
   themeAutoSwapAnchor: "2026-12-15T19:10:20.168Z"
   heroLayout: "blob-reveal"
-  heroBackgroundEffect: "liquid-ether"
+  heroBackgroundEffect: "contour"
   heroSecondaryImage: "https://res.cloudinary.com/dnw73uesc/image/upload/v1796551654/20250908_155932._x19dxm.jpg"
   projectsLayout: "horizontal-rail"
   timelineLayout: "dock-magnifier"
